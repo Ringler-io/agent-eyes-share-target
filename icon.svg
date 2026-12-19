@@ -1,26 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Agent Eyes">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Eat Up">
   <defs>
-    <radialGradient id="bg" cx="28%" cy="20%" r="95%">
-      <stop offset="0" stop-color="#E0744D"/>
-      <stop offset="0.58" stop-color="#C24A25"/>
-      <stop offset="1" stop-color="#9E3719"/>
-    </radialGradient>
-    <radialGradient id="iris" cx="38%" cy="32%" r="80%">
-      <stop offset="0" stop-color="#456652"/>
-      <stop offset="1" stop-color="#22392D"/>
-    </radialGradient>
-    <linearGradient id="eye" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFDF8"/>
-      <stop offset="1" stop-color="#F8EBD9"/>
+    <linearGradient id="euIconBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF8A3D"/>
+      <stop offset="1" stop-color="#E04A1F"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="212" fill="none" stroke="#FFF6E8" stroke-opacity="0.14" stroke-width="2"/>
-  <path d="M74 256C139 151 373 151 438 256C373 361 139 361 74 256Z" fill="url(#eye)"/>
-  <path d="M74 256C139 151 373 151 438 256" fill="none" stroke="#FFFDF8" stroke-opacity="0.65" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="256" cy="256" r="88" fill="url(#iris)"/>
-  <circle cx="256" cy="256" r="56" fill="#E9B75E"/>
-  <circle cx="256" cy="256" r="31" fill="#1D1713"/>
-  <path d="M294 214L301 233L320 240L301 247L294 266L287 247L268 240L287 233Z" fill="#FFFDF8"/>
-  <path d="M382 122L388 138L404 144L388 150L382 166L376 150L360 144L376 138Z" fill="#F8E8C8"/>
+  <rect width="512" height="512" rx="112" fill="url(#euIconBg)"/>
+  <circle cx="256" cy="256" r="152" fill="#FFF6E8"/>
+  <circle cx="256" cy="256" r="128" fill="none" stroke="#E8552A" stroke-opacity="0.25" stroke-width="6" stroke-dasharray="4 16" stroke-linecap="round"/>
+  <path d="M284 132L178 268h66l-18 112L334 236h-67z" fill="#E8552A"/>
+  <path d="M398 96l7 20 20 7-20 7-7 20-7-20-20-7 20-7z" fill="#FFF6E8"/>
+  <path d="M104 372l5 15 15 5-15 5-5 15-5-15-15-5 15-5z" fill="#FFD08A"/>
 </svg>

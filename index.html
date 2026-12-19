@@ -3,23 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Agent Eyes — Share a Reel with your agent</title>
-  <meta name="description" content="Drop an Instagram Reel in a box your coding agent checks. It watches the Reel, reads the caption, comments only when there is a trigger word, and brings back the freebie.">
-  <meta name="theme-color" content="#F4ECDF">
+  <title>Eat Up — fuel every 2 hours</title>
+  <meta name="description" content="Eat Up is a big-button food helper for athletes: a 2-hour next-meal timer, what to eat now from your fridge or nearby, your food likes and restrictions, and a pantry list.">
+  <meta name="theme-color" content="#FFF3E4">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="images/icon.png" type="image/svg+xml">
   <link rel="apple-touch-icon" href="images/icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Agent Eyes">
+  <meta name="apple-mobile-web-app-title" content="Eat Up">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta property="og:title" content="Agent Eyes — drop a Reel for your agent">
-  <meta property="og:description" content="Drop a Reel in your agent’s box. It watches it, reads the caption, and only comments when there is a trigger word.">
+  <meta property="og:title" content="Eat Up — eat every 2 hours">
+  <meta property="og:description" content="A 2-hour meal timer, what to eat now, and whether you’ve already got enough at home.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="images/og.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Agent Eyes">
-  <meta name="twitter:description" content="Drop a Reel. Your agent takes it from here.">
+  <meta name="twitter:title" content="Eat Up">
+  <meta name="twitter:description" content="Eat every 2 hours. We’ll say what’s next.">
   <meta name="twitter:image" content="images/og.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script src="/_ringler/sdk.js" defer></script>
   <script src="app.js" defer></script>
@@ -27,384 +30,198 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <div class="wrap site-header__inner">
-      <a class="brand" href="./" aria-label="Agent Eyes home">
+  <div class="meal-banner" id="meal-banner" role="status" aria-live="polite" data-tone="warn" hidden>
+    <span class="meal-banner__icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <span class="meal-banner__text" id="meal-banner-text">You need to eat in 30 minutes</span>
+    <button class="meal-banner__btn" id="meal-banner-btn" type="button">I just ate</button>
+  </div>
+
+  <header class="topbar">
+    <div class="wrap topbar__inner">
+      <a class="brand" href="./" aria-label="Eat Up home">
         <svg class="brand__mark" viewBox="0 0 48 48" aria-hidden="true">
           <defs>
-            <radialGradient id="brandBg" cx="28%" cy="20%" r="95%">
-              <stop offset="0" stop-color="#E0744D"/>
-              <stop offset="1" stop-color="#A93D1C"/>
-            </radialGradient>
+            <linearGradient id="euBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#FF8A3D"/>
+              <stop offset="1" stop-color="#E04A1F"/>
+            </linearGradient>
           </defs>
-          <rect width="48" height="48" rx="14" fill="url(#brandBg)"/>
-          <path d="M8 24C13.5 15.2 34.5 15.2 40 24C34.5 32.8 13.5 32.8 8 24Z" fill="#FFF8EC"/>
-          <circle cx="24" cy="24" r="8.4" fill="#2A4335"/>
-          <circle cx="24" cy="24" r="3.2" fill="#E9B75E"/>
-          <path d="M36.5 8.5L38 12.5L42 14L38 15.5L36.5 19.5L35 15.5L31 14L35 12.5Z" fill="#FFF8EC"/>
+          <rect width="48" height="48" rx="14" fill="url(#euBg)"/>
+          <circle cx="24" cy="24" r="15" fill="#FFF6E8"/>
+          <path d="M26.5 12.5L16.5 25.5h6.2l-1.7 10L31.5 21.9h-6.3z" fill="#E8552A"/>
         </svg>
-        <span class="brand__word"><span class="brand__agent">Agent</span> <span class="brand__eyes">Eyes</span></span>
+        <span class="brand__word">Eat <em>Up</em></span>
       </a>
-      <div class="sync-pill" id="sync-pill" data-tone="ok" role="status" aria-live="polite" hidden>
-        <span class="sync-pill__dot" aria-hidden="true"></span>
-        <span id="sync-text">Synced</span>
-      </div>
+      <span class="topbar__tag">Fuel every 2 hours</span>
     </div>
+    <nav class="quicknav wrap" aria-label="Jump to a section">
+      <a href="#timer">⏱ Timer</a>
+      <a href="#eatnow">🍽️ Eat now</a>
+      <a href="#pantry">🧊 Pantry</a>
+      <a href="#profile">👤 Profile</a>
+    </nav>
   </header>
 
-  <main id="main">
-    <section class="boot" id="boot" aria-label="Opening Agent Eyes">
-      <div class="boot__eye" aria-hidden="true">
-        <svg viewBox="0 0 120 72">
-          <path d="M6 36C25 9 95 9 114 36C95 63 25 63 6 36Z" fill="#FFF9F0" stroke="#241D18" stroke-width="3"/>
-          <circle cx="60" cy="36" r="21" fill="#2A4335"/>
-          <circle cx="60" cy="36" r="10" fill="#E9B75E"/>
-          <circle cx="60" cy="36" r="4.5" fill="#1D1713"/>
-          <path d="M95 6L98 15L107 18L98 21L95 30L92 21L83 18L92 15Z" fill="#C24A25"/>
-        </svg>
-      </div>
-      <p class="boot__text">Opening your queue…</p>
+  <main id="main" class="wrap main">
+
+    <!-- ============ 1. TIMER ============ -->
+    <section class="card timer-card" id="timer" data-tone="idle" aria-labelledby="timer-title">
+      <p class="eyebrow eyebrow--dark" id="timer-title">Next meal countdown</p>
+      <p class="timer__digits" id="timer-digits" role="timer" aria-live="off">2:00:00</p>
+      <p class="timer__status" id="timer-status">Tap “I just ate” when you finish your next meal and the 2-hour clock starts.</p>
+      <p class="timer__last" id="timer-last" hidden></p>
+      <button class="btn btn--eat" id="ate-btn" type="button">
+        <span aria-hidden="true">🍽️</span>
+        <span>I just ate</span>
+      </button>
+      <p class="timer__note">
+        <span aria-hidden="true">📴</span>
+        <span><strong>Heads up:</strong> web pages can’t send reminders in the background. The “you need to eat in 30 minutes” banner only appears while this page is open, so leave it open in a tab or on screen near meal time.</span>
+      </p>
     </section>
 
-    <section class="gate" id="gate" hidden aria-labelledby="gate-title">
-      <div class="gate__card">
-        <span class="gate__seal" aria-hidden="true">
-          <svg viewBox="0 0 64 64">
-            <path d="M9 32C17 18 47 18 55 32C47 46 17 46 9 32Z" fill="#FFF9F0" stroke="#241D18" stroke-width="2.5"/>
-            <circle cx="32" cy="32" r="10.5" fill="#2A4335"/>
-            <circle cx="32" cy="32" r="4" fill="#E9B75E"/>
-            <rect x="25" y="41" width="14" height="11" rx="3.5" fill="#C24A25" stroke="#241D18" stroke-width="2.5"/>
-          </svg>
-        </span>
-        <p class="eyebrow" id="gate-eyebrow">Crew only</p>
-        <h1 id="gate-title">This one’s for Gil’s crew.</h1>
-        <p class="gate__copy" id="gate-copy">Agent Eyes keeps Reel handoffs private. Ask Gil for your crew link, open it on this phone, and this page will unlock.</p>
-        <p class="gate__small" id="gate-small">Already have the link? Open it once, then come back here.</p>
-        <button class="btn-primary btn-primary--compact" id="gate-retry" type="button" hidden>
-          <span>Try again</span>
-          <span class="btn-primary__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </span>
-        </button>
+    <!-- ============ 2. EAT NOW ============ -->
+    <section class="card eatnow" id="eatnow" aria-labelledby="eatnow-title">
+      <p class="eyebrow">Hungry?</p>
+      <h2 id="eatnow-title">What should I eat now?</h2>
+      <p class="section-lead">One tap checks your location, what’s at home, and what’s around you that fits your likes and restrictions.</p>
+
+      <button class="btn btn--go" id="eatnow-btn" type="button">
+        <span class="btn__emoji" aria-hidden="true">🍽️</span>
+        <span id="eatnow-btn-text">What should I eat now</span>
+      </button>
+      <p class="eatnow__status" id="eatnow-status" role="status" aria-live="polite"></p>
+
+      <form class="fallback" id="fallback-form" hidden>
+        <label class="fallback__label" for="fallback-input">Type your town or neighborhood instead</label>
+        <div class="add-row">
+          <input id="fallback-input" type="text" placeholder="e.g. Boulder" maxlength="60" autocomplete="off" enterkeyhint="search">
+          <button class="btn btn--add" type="submit">Find food</button>
+        </div>
+        <p class="fallback__err" id="fallback-err" role="alert" hidden></p>
+      </form>
+
+      <div class="eatnow-results" id="eatnow-results" hidden>
+        <div id="home-card"></div>
+
+        <details class="nearby" id="nearby" open>
+          <summary id="nearby-summary">
+            <span id="nearby-summary-text">Places nearby</span>
+            <svg class="nearby__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <div class="nearby__body">
+            <p class="nearby__where" id="nearby-where"></p>
+            <div class="map" id="map" hidden></div>
+            <p class="map-note" id="map-note" hidden></p>
+            <p class="nearby__help">Tap a card and it searches around you in your maps app. Your restrictions are added to every search — Eat Up never guesses addresses, hours or prices.</p>
+
+            <form class="craving" id="craving-form">
+              <label class="sr-only" for="craving-input">Craving something specific?</label>
+              <input id="craving-input" type="text" placeholder="Craving something else? Type it…" maxlength="40" autocomplete="off" enterkeyhint="search">
+              <button class="btn btn--add" type="submit">Search</button>
+            </form>
+            <ul class="place-list" id="place-list"></ul>
+          </div>
+        </details>
       </div>
     </section>
 
-    <div class="app-shell" id="app-shell" hidden>
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="wrap hero__grid">
-          <div class="hero__copy">
-            <p class="eyebrow">Your Reels, handed off</p>
-            <h1 id="hero-title">Send a Reel. <em>Your agent</em> takes it from here.</h1>
-            <p class="hero__lead">Agent Eyes is a drop box for your coding agent. Drop a Reel in; the next time your agent checks the box, it watches the video, reads the caption, gets the freebie, and brings it back for you to judge.</p>
-            <p class="rule-note">
-              <span class="rule-note__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M3 12c2.5-4.3 15.5-4.3 18 0-2.5 4.3-15.5 4.3-18 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>
-              </span>
-              <span><strong>Quiet by default.</strong> No trigger word in the caption, no comment from your agent.</span>
-            </p>
-          </div>
+    <!-- ============ 3. PANTRY & FRIDGE ============ -->
+    <section class="card pantry" id="pantry" aria-labelledby="pantry-title">
+      <p class="eyebrow">At home</p>
+      <h2 id="pantry-title">Pantry &amp; fridge</h2>
+      <p class="section-lead">Type what you’ve got, or snap a photo so you don’t have to. When there’s enough for a meal, Eat Up tells you to just go home and make it.</p>
 
-          <div class="hero__action">
-            <div class="composer" id="composer">
-              <span class="composer__tab" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill="currentColor"/></svg>
-                Reel in, report out
-              </span>
-
-              <div id="form-wrap">
-                <form id="handoff-form" novalidate>
-                  <div class="field">
-                    <label class="field-label" for="reel-url">Reel link</label>
-                    <div class="url-field">
-                      <input id="reel-url" name="reel_url" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="url-error" required>
-                      <button type="button" class="paste-btn" id="paste-btn" aria-label="Paste link from clipboard">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v9A2.5 2.5 0 0 0 6.5 18H8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-                        <span id="paste-btn-text">Paste</span>
-                      </button>
-                    </div>
-                    <p class="field-error" id="url-error" role="alert" hidden></p>
-                  </div>
-
-                  <fieldset class="field goal-field">
-                    <legend class="field-label">What do you want from it?</legend>
-                    <div class="goal-options">
-                      <input class="sr-only" type="radio" name="goal" id="goal-decide" value="decide" checked>
-                      <label for="goal-decide">Help me decide</label>
-                      <input class="sr-only" type="radio" name="goal" id="goal-inspiration" value="inspiration">
-                      <label for="goal-inspiration">Inspiration</label>
-                      <input class="sr-only" type="radio" name="goal" id="goal-recreate" value="recreate">
-                      <label for="goal-recreate">Recreate it</label>
-                    </div>
-                  </fieldset>
-
-                  <div class="field">
-                    <label class="field-label" for="note">A note for your agent <span class="optional">optional</span></label>
-                    <textarea id="note" name="note" rows="2" maxlength="280" placeholder="e.g. The editing pace is what caught my eye."></textarea>
-                  </div>
-
-                  <button class="btn-primary" id="handoff-submit" type="submit">
-                    <span id="handoff-submit-text">Hand it to my agent</span>
-                    <span class="btn-primary__icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </span>
-                  </button>
-
-                  <p class="composer__foot">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                    <span>Private to your crew. It waits in the box your agent checks, and your agent only comments when the caption asks.</span>
-                  </p>
-                </form>
-              </div>
-
-              <div class="receipt" id="receipt" hidden>
-                <div class="receipt__top">
-                  <span class="receipt__seal" id="receipt-seal" data-seal="done" aria-hidden="true">
-                    <svg class="receipt__seal-icon" data-seal-icon="done" viewBox="0 0 24 24"><path d="M5 12.5l4.3 4.3L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <svg class="receipt__seal-icon" data-seal-icon="queued" viewBox="0 0 24 24" hidden><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <svg class="receipt__seal-icon" data-seal-icon="duplicate" viewBox="0 0 24 24" hidden><path d="M8 8h11v11H8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16 8V5H5v11h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-                  </span>
-                  <div>
-                    <p class="eyebrow" id="receipt-eyebrow">Handoff received</p>
-                    <h2 class="receipt__title" id="receipt-title" tabindex="-1">It’s in your agent’s drop box.</h2>
-                  </div>
-                </div>
-                <p class="receipt__copy" id="receipt-copy"></p>
-                <a class="receipt__link" id="receipt-link" target="_blank" rel="noopener noreferrer">
-                  <span class="receipt__link-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.2" cy="6.9" r="1.1" fill="currentColor"/></svg>
-                  </span>
-                  <span class="receipt__link-text" id="receipt-link-text"></span>
-                  <svg class="receipt__link-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </a>
-                <div class="receipt__actions">
-                  <button class="btn-primary btn-primary--compact" id="receipt-copy-btn" type="button">
-                    <span>Copy agent brief</span>
-                    <span class="btn-primary__icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v9A2.5 2.5 0 0 0 6.5 18H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                    </span>
-                  </button>
-                  <button class="btn-ghost" id="send-another-btn" type="button">Send another Reel</button>
-                </div>
-                <p class="receipt__hint">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.5 8l7.5 5.5L19.5 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>Nothing is sent to your agent automatically. It picks this up next time it checks the drop box. In a hurry? Copy the brief and paste it to your agent to get it moving right now.</span>
-                </p>
-              </div>
-            </div>
-
-            <details class="share-help">
-              <summary>
-                <span class="share-help__icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5V17M12 7.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                </span>
-                Don’t see Agent Eyes in your Share sheet?
-              </summary>
-              <p>On Android, install this page once and Agent Eyes will appear in Instagram’s Share sheet. On iPhone, tap Share → Copy link in Instagram, then paste it into the box above.</p>
-            </details>
-
-            <div class="install-card" id="install-card" hidden>
-              <div>
-                <p class="install-card__title">Add Agent Eyes to your Share sheet</p>
-                <p class="install-card__copy">Install it once, then share Reels straight from Instagram on Android.</p>
-              </div>
-              <button class="btn-secondary" id="install-btn" type="button">Install app</button>
-            </div>
-          </div>
+      <div class="photo-zone">
+        <div class="photo-gate" id="photo-gate" hidden>
+          <span class="photo-gate__icon" aria-hidden="true">📷</span>
+          <p id="photo-gate-text"><strong>Fridge photos are private.</strong> Ask the owner for your crew link, open it on this phone, and photo snapping turns on here. Your typed list below still works without it.</p>
         </div>
-      </section>
 
-      <section class="queue-section" id="queue" aria-labelledby="queue-title">
-        <div class="wrap">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Your handoffs</p>
-              <div class="section-head__title-row">
-                <h2 id="queue-title">The queue</h2>
-                <span class="count-pill" id="queue-count">0 Reels</span>
-              </div>
-            </div>
-            <button class="btn-small" id="refresh-btn" type="button">
-              <svg class="btn-small__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span>Refresh</span>
-            </button>
+        <div class="photo-uploader" id="photo-uploader" hidden>
+          <div class="photo-buttons">
+            <label class="btn-photo" for="photo-camera">
+              <span aria-hidden="true">📸</span>
+              <span>Take a photo</span>
+            </label>
+            <input class="sr-only" id="photo-camera" type="file" accept="image/*" capture="environment">
+            <label class="btn-photo" for="photo-library">
+              <span aria-hidden="true">🖼️</span>
+              <span>Upload a photo</span>
+            </label>
+            <input class="sr-only" id="photo-library" type="file" accept="image/*" multiple>
           </div>
-
-          <div class="queue-banner queue-banner--error" id="queue-error" role="alert" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3L12 4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <span id="queue-error-text">Couldn’t load your queue.</span>
-          </div>
-
-          <div class="queue-banner queue-banner--waiting" id="queue-pending" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18 3v4h-4M6 21v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span id="queue-pending-text">Waiting for signal.</span>
-          </div>
-
-          <div class="queue-empty" id="queue-empty" hidden>
-            <svg class="queue-empty__art" viewBox="0 0 190 126" aria-hidden="true">
-              <circle cx="95" cy="66" r="54" fill="#EADDCB"/>
-              <circle cx="95" cy="66" r="41" fill="none" stroke="#241D18" stroke-opacity="0.1" stroke-dasharray="2 7" stroke-linecap="round"/>
-              <g transform="rotate(-5 95 66)">
-                <rect x="65" y="22" width="60" height="92" rx="14" fill="#FFF9F0" stroke="#241D18" stroke-width="2.4"/>
-                <rect x="72" y="32" width="46" height="62" rx="8" fill="#2A4335"/>
-                <path d="M89 55l16 10-16 10Z" fill="#F8E8C8"/>
-                <circle cx="95" cy="103" r="3" fill="#C24A25"/>
-              </g>
-              <g transform="translate(131 20)">
-                <path d="M5 16C11 7 29 7 35 16C29 25 11 25 5 16Z" fill="#FFF9F0" stroke="#241D18" stroke-width="2.2"/>
-                <circle cx="20" cy="16" r="6.5" fill="#C24A25"/>
-                <circle cx="20" cy="16" r="2.6" fill="#1D1713"/>
-              </g>
-              <path d="M34 34l2.4 6.6L43 43l-6.6 2.4L34 52l-2.4-6.6L25 43l6.6-2.4Z" fill="#C24A25"/>
-              <path d="M157 82l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8Z" fill="#E9B75E"/>
-            </svg>
-            <h3>Nothing in the queue yet.</h3>
-            <p>Share a Reel from Instagram, or paste the link above. It’ll wait here in the drop box until your agent picks it up.</p>
-          </div>
-
-          <ul class="reel-list" id="reel-list" aria-live="polite"></ul>
+          <p class="photo-status" id="photo-status" role="status" aria-live="polite"></p>
+          <p class="photo-pending" id="photo-pending" hidden></p>
+          <ul class="photo-grid" id="photo-grid"></ul>
+          <p class="photo-empty" id="photo-empty" hidden>No fridge photos yet. Snap one next time you’re in the kitchen.</p>
         </div>
-      </section>
+      </div>
 
-      <section class="handoff-section" aria-labelledby="handoff-title">
-        <div class="wrap">
-          <div class="handoff-panel">
-            <svg class="handoff-panel__eye" viewBox="0 0 220 130" aria-hidden="true">
-              <path d="M8 65C42 16 178 16 212 65C178 114 42 114 8 65Z" fill="none" stroke="currentColor" stroke-width="3"/>
-              <circle cx="110" cy="65" r="35" fill="none" stroke="currentColor" stroke-width="3"/>
-              <circle cx="110" cy="65" r="15" fill="currentColor"/>
-              <path d="M178 10l5 14 14 5-14 5-5 14-5-14-14-5 14-5Z" fill="currentColor"/>
-            </svg>
-            <p class="eyebrow eyebrow--light">The handoff</p>
-            <h2 id="handoff-title">What your agent does with it</h2>
-            <p class="handoff-panel__mode">
-              <span class="mode-chip">Drop box</span>
-              <span>Agent Eyes doesn’t try to wake your agent. Each Reel waits in the queue until your agent checks it — nothing to set up, nothing to maintain. When you want it moving right now, tap <strong>Copy brief</strong> on a Reel and paste it to your agent.</span>
-            </p>
-            <ol class="steps">
-              <li class="step">
-                <span class="step__num">01</span>
-                <div>
-                  <h3>Watches &amp; reads</h3>
-                  <p>Opens the Reel, watches it for inspiration or to recreate it, and reads the caption.</p>
-                </div>
-              </li>
-              <li class="step">
-                <span class="step__num">02</span>
-                <div>
-                  <h3>Checks for a trigger</h3>
-                  <p>Looks for a line like “comment ‘workflow’ and I’ll send you the full workflow.”</p>
-                </div>
-              </li>
-              <li class="step step--key">
-                <span class="step__num">03</span>
-                <div>
-                  <h3>Comments only if asked <span class="step__chip">the rule</span></h3>
-                  <p>Trigger word found? It comments that word on the Reel. No trigger word? It stays quiet.</p>
-                </div>
-              </li>
-              <li class="step">
-                <span class="step__num">04</span>
-                <div>
-                  <h3>Brings back the freebie</h3>
-                  <p>Reads the PDF or connects through the MCP link, then tells you what’s inside so you can decide: build it, recreate it, or skip it.</p>
-                </div>
-              </li>
-            </ol>
-            <div class="handoff-panel__formats" aria-label="Freebie formats">
-              <span class="formats__label">Freebie lands as</span>
-              <span class="format-chip">PDF</span>
-              <span class="format-chip">MCP link</span>
-            </div>
-          </div>
+      <form class="pantry-add" id="pantry-form">
+        <label class="sr-only" for="pantry-input">Add something you have at home</label>
+        <div class="add-row">
+          <input id="pantry-input" type="text" placeholder="Add what you’ve got (e.g. eggs, rice)" maxlength="40" autocomplete="off" enterkeyhint="done">
+          <button class="btn btn--add" type="submit">Add</button>
         </div>
-      </section>
+      </form>
+      <div class="quick-adds" id="pantry-quick" aria-label="Quick add common foods"></div>
+
+      <p class="pantry-summary" id="pantry-summary" aria-live="polite" hidden></p>
+      <ul class="chips" id="pantry-list"></ul>
+      <p class="empty-note" id="pantry-empty">Nothing listed yet. Add a few things above, or tap the quick-add buttons.</p>
+    </section>
+
+    <!-- ============ 4. PROFILE ============ -->
+    <section class="card profile" id="profile" aria-labelledby="profile-title">
+      <p class="eyebrow">About you</p>
+      <h2 id="profile-title">Your profile</h2>
+      <p class="section-lead">Saved on this phone only. Used to pick foods and places that fit you.</p>
+
+      <div class="profile-block">
+        <h3 class="profile-block__title">Foods you like</h3>
+        <form class="add-row" id="likes-form">
+          <label class="sr-only" for="likes-input">Add a food you like</label>
+          <input id="likes-input" type="text" placeholder="e.g. burritos, chicken, rice" maxlength="40" autocomplete="off" enterkeyhint="done">
+          <button class="btn btn--add" type="submit">Add</button>
+        </form>
+        <div class="quick-adds" id="likes-quick" aria-label="Quick add common likes"></div>
+        <ul class="chips" id="likes-list"></ul>
+        <p class="empty-note" id="likes-empty">Nothing yet — add a few foods you’re always happy to eat.</p>
+      </div>
+
+      <div class="profile-block">
+        <h3 class="profile-block__title">Food restrictions</h3>
+        <form class="add-row" id="restr-form">
+          <label class="sr-only" for="restr-input">Add a food restriction</label>
+          <input id="restr-input" type="text" placeholder="e.g. vegetarian, no dairy" maxlength="40" autocomplete="off" enterkeyhint="done">
+          <button class="btn btn--add" type="submit">Add</button>
+        </form>
+        <div class="quick-adds" id="restr-quick" aria-label="Quick add common restrictions"></div>
+        <ul class="chips chips--restr" id="restr-list"></ul>
+        <p class="empty-note" id="restr-empty">No restrictions added.</p>
+      </div>
+    </section>
+
+    <div class="install-card" id="install-card" hidden>
+      <div>
+        <p class="install-card__title">Add Eat Up to your home screen</p>
+        <p class="install-card__copy">One tap away after practice — and easier to keep open for the timer.</p>
+      </div>
+      <button class="btn btn--add" id="install-btn" type="button">Install</button>
     </div>
   </main>
 
   <footer class="site-footer">
-    <div class="wrap site-footer__inner">
-      <p class="site-footer__brand"><span class="brand__agent">Agent</span> <span class="brand__eyes">Eyes</span></p>
-      <p>Reel handoffs for Gil’s coding agent. Quiet unless the caption asks.</p>
-    </div>
+    <p><strong>Eat Up</strong> — fuel every 2 hours. Your profile and pantry list stay on this phone; fridge photos are private to the owner’s crew.</p>
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <noscript>
-    <style>#boot{display:none!important}</style>
-    <div class="noscript">Agent Eyes needs JavaScript to hand a Reel to your agent. Turn JavaScript on for this page and reload.</div>
+    <div class="noscript">Eat Up needs JavaScript for the timer, the food ideas and the nearby search. Turn JavaScript on for this page and reload.</div>
   </noscript>
-
-  <template id="reel-template">
-    <li class="reel-card">
-      <div class="reel__top">
-        <div class="reel__source">
-          <span class="reel__source-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="17.2" cy="6.9" r="1.1" fill="currentColor"/></svg>
-          </span>
-          <div>
-            <p class="reel__kicker"></p>
-            <p class="reel__date"></p>
-          </div>
-        </div>
-        <span class="status"><i class="status__dot" aria-hidden="true"></i><span class="status__text"></span></span>
-      </div>
-
-      <a class="reel__link" target="_blank" rel="noopener noreferrer">
-        <span class="reel__link-text"></span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-
-      <div class="reel__tags">
-        <span class="tag tag--goal">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 6.3L20.5 12l-6.3 2.7L12 21l-2.2-6.3L3.5 12l6.3-2.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-          <span class="tag__goal-text"></span>
-        </span>
-        <p class="tag tag--note" hidden></p>
-      </div>
-
-      <p class="reel__pending" hidden></p>
-
-      <div class="report" hidden>
-        <p class="report__summary" hidden></p>
-        <ul class="report__facts">
-          <li class="fact fact--trigger" hidden>
-            <span class="fact__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V16h0A2.5 2.5 0 0 1 4 13.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-            </span>
-            <span class="fact__text"></span>
-          </li>
-          <li class="fact fact--freebie" hidden>
-            <span class="fact__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M5 4h9l5 5v11H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 4v5h5M8.5 13h7M8.5 16.5h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-            </span>
-            <span class="fact__text"></span>
-          </li>
-        </ul>
-      </div>
-
-      <p class="reel__waiting" hidden></p>
-
-      <div class="decision" hidden>
-        <p class="decision__label">Your call</p>
-        <div class="decision__options" role="group" aria-label="Your decision">
-          <button class="decision__btn" type="button" data-decision="build">Build it</button>
-          <button class="decision__btn" type="button" data-decision="recreate">Recreate it</button>
-          <button class="decision__btn" type="button" data-decision="skip">Skip it</button>
-        </div>
-      </div>
-
-      <div class="reel__actions">
-        <button class="text-btn action-copy" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v9A2.5 2.5 0 0 0 6.5 18H8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-          <span>Copy brief</span>
-        </button>
-        <button class="text-btn text-btn--danger action-remove" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9.5 7V5h5v2M7 7l.8 12h8.4L17 7M10 10.5v5M14 10.5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Remove</span>
-        </button>
-      </div>
-    </li>
-  </template>
 </body>
 </html>

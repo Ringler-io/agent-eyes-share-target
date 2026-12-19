@@ -1,1258 +1,935 @@
 (function () {
-  "use strict";
+  'use strict';
 
-  const COLLECTION = "reels";
-  const SHARE_KEYS = ["url", "text", "title"];
-  const DENVER = "America/Denver";
-  const MAX_NOTE = 280;
+  /* ======================================================================
+     Helpers
+     ====================================================================== */
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var esc = function (s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
-  const GOALS = {
-    decide: "Help me decide",
-    inspiration: "Inspiration",
-    recreate: "Recreate it",
+  var K = {
+    last: 'eatup.v1.lastMeal',
+    likes: 'eatup.v1.likes',
+    restrictions: 'eatup.v1.restrictions',
+    pantry: 'eatup.v1.pantry'
   };
 
-  const DECISIONS = {
-    build: "Build it",
-    recreate: "Recreate it",
-    skip: "Skip it",
-  };
-
-  const FREEBIE_KINDS = {
-    pdf: "PDF",
-    mcp: "MCP link",
-    link: "Link",
-    url: "Link",
-    other: "Freebie",
-  };
-
-  const STATUS_ALIASES = {
-    queued: "queued",
-    waiting: "queued",
-    pending: "queued",
-    new: "queued",
-    watching: "watching",
-    watch: "watching",
-    inspecting: "watching",
-    reading: "watching",
-    watching_reel: "watching",
-    commented: "commented",
-    comment_posted: "commented",
-    trigger_commented: "commented",
-    trigger_found: "commented",
-    no_trigger: "no_trigger",
-    no_trigger_word: "no_trigger",
-    quiet: "no_trigger",
-    skipped_comment: "no_trigger",
-    freebie: "freebie",
-    freebie_received: "freebie",
-    got_freebie: "freebie",
-    ready: "ready",
-    ready_for_review: "ready",
-    ready_for_call: "ready",
-    done: "ready",
-    complete: "ready",
-    completed: "ready",
-    blocked: "blocked",
-    error: "blocked",
-    failed: "blocked",
-    needs_attention: "blocked",
-  };
-
-  const STATUS_META = {
-    queued: { label: "Waiting for agent", tone: "queued" },
-    watching: { label: "Watching Reel", tone: "watching" },
-    commented: { label: "Trigger commented", tone: "commented" },
-    no_trigger: { label: "No trigger word", tone: "quiet" },
-    freebie: { label: "Freebie received", tone: "freebie" },
-    ready: { label: "Ready for your call", tone: "ready" },
-    blocked: { label: "Needs a look", tone: "blocked" },
-  };
-
-  function makeFormatter(options) {
+  function load(key, fallback) {
     try {
-      return new Intl.DateTimeFormat("en-US", Object.assign({}, options, { timeZone: DENVER }));
-    } catch (err) {
-      return new Intl.DateTimeFormat("en-US", options);
+      var raw = localStorage.getItem(key);
+      if (raw == null) return fallback;
+      var v = JSON.parse(raw);
+      return v == null ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  var toastEl = $('#toast');
+  var toastTimer = null;
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2400);
+  }
+
+  function sanitizeList(v) {
+    if (!Array.isArray(v)) return [];
+    var out = [];
+    v.forEach(function (x) {
+      if (typeof x !== 'string') return;
+      var t = x.replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (t && !out.some(function (y) { return y.toLowerCase() === t.toLowerCase(); })) out.push(t);
+    });
+    return out.slice(0, 40);
+  }
+  function addTo(list, value) {
+    var t = String(value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!t) return false;
+    if (list.some(function (y) { return y.toLowerCase() === t.toLowerCase(); })) return false;
+    if (list.length >= 40) return false;
+    list.push(t);
+    return true;
+  }
+
+  /* ======================================================================
+     1. Next-meal countdown (2 hours since last meal)
+     ====================================================================== */
+  var INTERVAL = 2 * 60 * 60 * 1000;
+  var WARN = 30 * 60 * 1000;
+
+  var lastMealAt = Number(load(K.last, 0)) || 0;
+
+  var timerCard = $('#timer');
+  var digitsEl = $('#timer-digits');
+  var statusEl = $('#timer-status');
+  var lastEl = $('#timer-last');
+  var banner = $('#meal-banner');
+  var bannerText = $('#meal-banner-text');
+  var ateBtn = $('#ate-btn');
+  var bannerBtn = $('#meal-banner-btn');
+
+  var timeFmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Denver', hour: 'numeric', minute: '2-digit'
+  });
+
+  function fmtClock(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000));
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    return h + ':' + pad(m) + ':' + pad(s);
+  }
+
+  function renderTimer() {
+    var now = Date.now();
+    if (!lastMealAt) {
+      timerCard.dataset.tone = 'idle';
+      digitsEl.textContent = '2:00:00';
+      statusEl.textContent = 'Tap “I just ate” when you finish your next meal and the 2-hour clock starts.';
+      lastEl.hidden = true;
+      banner.hidden = true;
+      return;
     }
-  }
+    var due = lastMealAt + INTERVAL;
+    var rem = due - now;
+    lastEl.hidden = false;
+    lastEl.textContent = 'Last meal ' + timeFmt.format(new Date(lastMealAt)) + ' · next one due ' + timeFmt.format(new Date(due));
 
-  const fmtTime = makeFormatter({ hour: "numeric", minute: "2-digit" });
-  const fmtDayKey = makeFormatter({ year: "numeric", month: "2-digit", day: "2-digit" });
-  const fmtMonthDay = makeFormatter({ month: "short", day: "numeric" });
-  const fmtMonthDayYear = makeFormatter({ month: "short", day: "numeric", year: "numeric" });
-
-  const state = {
-    ready: false,
-    records: [],
-    pendingLocal: [],
-    pendingRaw: 0,
-    pendingKnown: false,
-    pending: 0,
-    loadError: "",
-    submitting: false,
-    savingDecisionId: null,
-    receipt: null,
-    refreshTimer: null,
-    installPrompt: null,
-    toastTimer: null,
-    lastRefreshAt: 0,
-  };
-
-  const els = {};
-
-  function $(id) {
-    return document.getElementById(id);
-  }
-
-  function str(value) {
-    return value == null ? "" : String(value);
-  }
-
-  function humanize(value) {
-    const text = str(value).trim().replace(/[_-]+/g, " ");
-    if (!text) return "";
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  }
-
-  function yesNo(value) {
-    const v = str(value).trim().toLowerCase();
-    if (v === "yes" || v === "true" || v === "1") return "yes";
-    if (v === "no" || v === "false" || v === "0") return "no";
-    return "";
-  }
-
-  function normalizeGoal(value) {
-    const g = str(value).trim().toLowerCase();
-    return GOALS[g] ? g : "decide";
-  }
-
-  function goalLabel(value) {
-    const g = str(value).trim().toLowerCase();
-    if (!g) return GOALS.decide;
-    return GOALS[g] || humanize(g);
-  }
-
-  function normalizeDecision(value) {
-    const d = str(value).trim().toLowerCase();
-    return DECISIONS[d] ? d : "";
-  }
-
-  function decisionLabel(value) {
-    const d = normalizeDecision(value);
-    return d ? DECISIONS[d] : "";
-  }
-
-  function normalizeStatus(value) {
-    const raw = str(value).trim().toLowerCase().replace(/[\s-]+/g, "_");
-    if (!raw) return "queued";
-    return STATUS_ALIASES[raw] || raw;
-  }
-
-  function statusFor(value) {
-    const key = normalizeStatus(value);
-    return STATUS_META[key] || { label: humanize(key) || "In progress", tone: "quiet" };
-  }
-
-  function safeHttpUrl(value) {
-    const raw = str(value).trim();
-    if (!raw) return "";
-    try {
-      const u = new URL(raw);
-      if (u.protocol === "http:" || u.protocol === "https:") return u.href;
-    } catch (err) {
-      /* not a URL */
-    }
-    return "";
-  }
-
-  function normalizeReelUrl(raw) {
-    let s = str(raw).trim();
-    s = s.replace(/^[<("'\u201c]+/, "").replace(/[>)"'\u201d.,;!]+$/, "");
-    if (!s) return { ok: false, error: "Paste a Reel link first." };
-
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
-      if (/^(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\//i.test(s)) {
-        s = "https://" + s;
-      } else {
-        return { ok: false, error: "That doesn\u2019t look like a link. Paste the full Reel link from Instagram." };
-      }
-    }
-
-    let u;
-    try {
-      u = new URL(s);
-    } catch (err) {
-      return { ok: false, error: "That doesn\u2019t look like a link. Paste the full Reel link from Instagram." };
-    }
-
-    if (u.protocol !== "http:" && u.protocol !== "https:") {
-      return { ok: false, error: "That link type isn\u2019t supported. Paste the Reel link from Instagram." };
-    }
-
-    const host = u.hostname.toLowerCase();
-    const isInstagram = host === "instagram.com" || host.endsWith(".instagram.com");
-    const isShort = host === "instagr.am" || host.endsWith(".instagr.am");
-    if (!isInstagram && !isShort) {
-      return { ok: false, error: "That isn\u2019t an Instagram link. Share or paste the Reel from Instagram." };
-    }
-
-    let path = u.pathname.replace(/\/{2,}/g, "/");
-    if (!path || path === "/") {
-      return { ok: false, error: "That\u2019s Instagram\u2019s home page, not a Reel. Open the Reel and share it again." };
-    }
-    if (!path.endsWith("/")) path += "/";
-
-    const clean = "https://www.instagram.com" + path;
-    const key = path.replace(/\/+$/, "").toLowerCase();
-    const isReel = /^\/(?:[^/]+\/)?(?:reels?|p)\//i.test(path);
-    return { ok: true, url: clean, key: key, isReel: isReel };
-  }
-
-  function canonicalKey(raw) {
-    const norm = normalizeReelUrl(raw);
-    return norm.ok ? norm.key : "";
-  }
-
-  function firstUrl(raw) {
-    const s = str(raw).trim();
-    const match = s.match(/https?:\/\/[^\s<>"'\u201c\u201d]+/i);
-    return match ? match[0].replace(/[),.;!?]+$/, "") : s;
-  }
-
-  function extractUrlFromText(text) {
-    const s = str(text);
-    const instagramMatches = s.match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/[^\s<>"'\u201c\u201d]+/gi) || [];
-    for (let i = 0; i < instagramMatches.length; i += 1) {
-      const candidate = instagramMatches[i].replace(/[),.;!?]+$/, "");
-      const norm = normalizeReelUrl(candidate);
-      if (norm.ok) return candidate;
-    }
-    const any = s.match(/https?:\/\/[^\s<>"'\u201c\u201d]+/i);
-    return any ? any[0].replace(/[),.;!?]+$/, "") : "";
-  }
-
-  function prettyUrl(raw) {
-    const safe = safeHttpUrl(raw);
-    if (!safe) return str(raw) || "Link unavailable";
-    try {
-      const u = new URL(safe);
-      const host = u.hostname.replace(/^www\./, "");
-      let path = u.pathname.replace(/\/+$/, "");
-      if (path.length > 28) path = path.slice(0, 27) + "\u2026";
-      return host + path;
-    } catch (err) {
-      return safe;
-    }
-  }
-
-  function reelLabel(raw) {
-    const norm = normalizeReelUrl(raw);
-    if (norm.ok) return norm.isReel ? "Instagram Reel" : "Instagram link";
-    return "Reel link";
-  }
-
-  function parseDate(value) {
-    if (value == null || value === "") return null;
-    if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
-    if (typeof value === "number") {
-      const ms = value < 1e12 ? value * 1000 : value;
-      const d = new Date(ms);
-      return isNaN(d.getTime()) ? null : d;
-    }
-    const s = String(value).trim();
-    if (!s) return null;
-    if (/^\d+(?:\.\d+)?$/.test(s)) {
-      const n = Number(s);
-      const ms = n < 1e12 ? n * 1000 : n;
-      const d = new Date(ms);
-      return isNaN(d.getTime()) ? null : d;
-    }
-    const d = new Date(s);
-    return isNaN(d.getTime()) ? null : d;
-  }
-
-  function denverDayKey(date) {
-    const parts = fmtDayKey.formatToParts(date);
-    let year = "";
-    let month = "";
-    let day = "";
-    for (let i = 0; i < parts.length; i += 1) {
-      if (parts[i].type === "year") year = parts[i].value;
-      if (parts[i].type === "month") month = parts[i].value;
-      if (parts[i].type === "day") day = parts[i].value;
-    }
-    return year + "-" + month + "-" + day;
-  }
-
-  function formatWhen(value) {
-    const d = parseDate(value);
-    if (!d) return "";
-    const now = new Date();
-    const key = denverDayKey(d);
-    const today = denverDayKey(now);
-    const yesterday = denverDayKey(new Date(now.getTime() - 86400000));
-    const time = fmtTime.format(d);
-    if (key === today) return "Today, " + time;
-    if (key === yesterday) return "Yesterday, " + time;
-    const sameYear = key.slice(0, 4) === today.slice(0, 4);
-    return (sameYear ? fmtMonthDay : fmtMonthDayYear).format(d) + ", " + time;
-  }
-
-  function dateValue(value) {
-    const d = parseDate(value);
-    return d ? d.getTime() : 0;
-  }
-
-  function friendlyError(err, fallback) {
-    const raw = err && (typeof err === "string" ? err : err.message || err.error);
-    if (typeof raw === "string" && raw.trim() && !/failed to fetch|networkerror|load failed|network request failed|fetch failed|offline/i.test(raw)) {
-      return raw.trim();
-    }
-    return fallback;
-  }
-
-  function showToast(message, duration) {
-    if (!els.toast) return;
-    window.clearTimeout(state.toastTimer);
-    els.toast.textContent = message;
-    els.toast.classList.add("is-visible");
-    state.toastTimer = window.setTimeout(function () {
-      els.toast.classList.remove("is-visible");
-    }, typeof duration === "number" ? duration : 3400);
-  }
-
-  /* ---------- Screens ---------- */
-
-  function showGate(mode) {
-    els.boot.hidden = true;
-    els.appShell.hidden = true;
-    els.syncPill.hidden = true;
-    els.gate.hidden = false;
-
-    if (mode === "error") {
-      els.gateEyebrow.textContent = "Connection hiccup";
-      els.gateTitle.textContent = "Couldn\u2019t open your queue.";
-      els.gateCopy.textContent = "Agent Eyes couldn\u2019t reach its crew service. Check your connection and try again.";
-      els.gateSmall.textContent = "Your handoffs are safe.";
-      els.gateRetry.hidden = false;
+    if (rem > WARN) {
+      timerCard.dataset.tone = 'ok';
+      digitsEl.textContent = fmtClock(rem);
+      statusEl.textContent = 'You’re fueled. Next meal when the clock hits zero.';
+      banner.hidden = true;
+    } else if (rem > 0) {
+      var mins = Math.max(1, Math.ceil(rem / 60000));
+      timerCard.dataset.tone = 'warn';
+      digitsEl.textContent = fmtClock(rem);
+      statusEl.textContent = 'Almost time — start thinking about what’s next.';
+      banner.hidden = false;
+      banner.dataset.tone = 'warn';
+      bannerText.textContent = 'You need to eat in ' + mins + (mins === 1 ? ' minute' : ' minutes');
     } else {
-      els.gateEyebrow.textContent = "Crew only";
-      els.gateTitle.textContent = "This one\u2019s for Gil\u2019s crew.";
-      els.gateCopy.textContent = "Agent Eyes keeps Reel handoffs private. Ask Gil for your crew link, open it on this phone, and this page will unlock.";
-      els.gateSmall.textContent = "Already have the link? Open it once, then come back here.";
-      els.gateRetry.hidden = true;
+      var over = -rem;
+      var overMin = Math.floor(over / 60000);
+      timerCard.dataset.tone = 'late';
+      digitsEl.textContent = '+' + fmtClock(over);
+      statusEl.textContent = 'You’re past your 2-hour mark. Eat now.';
+      banner.hidden = false;
+      banner.dataset.tone = 'late';
+      bannerText.textContent = overMin < 1
+        ? 'You need to eat now'
+        : 'You need to eat now — ' + overMin + (overMin === 1 ? ' minute' : ' minutes') + ' past your 2-hour mark';
     }
   }
 
-  function showApp() {
-    els.boot.hidden = true;
-    els.gate.hidden = true;
-    els.appShell.hidden = false;
-    els.syncPill.hidden = false;
-    state.ready = true;
-    updateSyncPill();
+  function onAte() {
+    lastMealAt = Date.now();
+    save(K.last, lastMealAt);
+    renderTimer();
+    toast('Clock reset — next meal in 2 hours.');
+  }
+  ateBtn.addEventListener('click', onAte);
+  if (bannerBtn) bannerBtn.addEventListener('click', onAte);
+  renderTimer();
+  setInterval(renderTimer, 1000);
+
+  /* ======================================================================
+     2. Profile — likes & restrictions (saved on this device)
+     ====================================================================== */
+  var profile = {
+    likes: sanitizeList(load(K.likes, [])),
+    restrictions: sanitizeList(load(K.restrictions, []))
+  };
+
+  var LIKES_SUGGEST = ['Chicken', 'Rice', 'Eggs', 'Pasta', 'Tacos', 'Burritos', 'Peanut butter', 'Bananas', 'Yogurt', 'Salmon', 'Steak', 'Sandwiches', 'Smoothies', 'Oatmeal', 'Pizza', 'Stir-fry'];
+  var RESTR_SUGGEST = ['Vegetarian', 'Vegan', 'Gluten-free', 'Dairy-free', 'Nut allergy', 'Halal', 'No pork', 'No beef', 'No shellfish'];
+
+  var likesList = $('#likes-list');
+  var restrList = $('#restr-list');
+  var likesQuick = $('#likes-quick');
+  var restrQuick = $('#restr-quick');
+  var likesEmpty = $('#likes-empty');
+  var restrEmpty = $('#restr-empty');
+
+  function renderChips(ul, list, onRemove) {
+    ul.innerHTML = '';
+    list.forEach(function (item, idx) {
+      var li = document.createElement('li');
+      li.className = 'chip';
+      var span = document.createElement('span');
+      span.textContent = item;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', 'Remove ' + item);
+      btn.textContent = '×';
+      btn.addEventListener('click', function () { onRemove(idx); });
+      li.appendChild(span);
+      li.appendChild(btn);
+      ul.appendChild(li);
+    });
   }
 
-  /* ---------- Sync status ---------- */
-
-  function updateSyncPill() {
-    if (!els.syncPill || els.syncPill.hidden) return;
-    const count = Math.max(0, Number(state.pending) || 0);
-    let tone = "ok";
-    let text = "Synced";
-    let title = "Your queue is up to date.";
-
-    if (count > 0) {
-      tone = "waiting";
-      text = count + " waiting for signal";
-      title = count + (count === 1 ? " handoff is" : " handoffs are") + " waiting for a connection.";
-    } else if (navigator.onLine === false) {
-      tone = "offline";
-      text = "Offline";
-      title = "You\u2019re offline. Handoffs will wait safely on this phone.";
-    } else if (state.loadError) {
-      tone = "offline";
-      text = "Sync issue";
-      title = state.loadError;
-    }
-
-    els.syncPill.dataset.tone = tone;
-    els.syncText.textContent = text;
-    els.syncPill.title = title;
-    els.syncPill.setAttribute("aria-label", title);
+  function renderQuickAdds(container, list, suggestions, onAdd) {
+    container.innerHTML = '';
+    suggestions.forEach(function (s) {
+      if (list.some(function (y) { return y.toLowerCase() === s.toLowerCase(); })) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'quick-add';
+      b.textContent = '+ ' + s;
+      b.addEventListener('click', function () {
+        if (addTo(list, s)) onAdd();
+      });
+      container.appendChild(b);
+    });
   }
 
-  async function updatePending() {
-    const r = window.ringler;
-    if (r && typeof r.pending === "function") {
-      try {
-        const result = await r.pending();
-        let count = 0;
-        if (typeof result === "number") count = result;
-        else if (result && typeof result.pending === "number") count = result.pending;
-        else if (result && typeof result.count === "number") count = result.count;
-        state.pendingRaw = Math.max(0, Number(count) || 0);
-        state.pendingKnown = true;
-      } catch (err) {
-        /* keep what we knew before */
-      }
-    }
-    state.pending = Math.max(state.pendingRaw, state.pendingLocal.length);
-    updateSyncPill();
-    return state.pending;
+  function renderProfile() {
+    renderChips(likesList, profile.likes, function (i) { profile.likes.splice(i, 1); profileChanged(); });
+    renderChips(restrList, profile.restrictions, function (i) { profile.restrictions.splice(i, 1); profileChanged(); });
+    renderQuickAdds(likesQuick, profile.likes, LIKES_SUGGEST, profileChanged);
+    renderQuickAdds(restrQuick, profile.restrictions, RESTR_SUGGEST, profileChanged);
+    likesEmpty.hidden = profile.likes.length > 0;
+    restrEmpty.hidden = profile.restrictions.length > 0;
   }
 
-  function scheduleRefresh(delay) {
-    window.clearTimeout(state.refreshTimer);
-    state.refreshTimer = window.setTimeout(function () {
-      refreshReels({ silent: true });
-    }, typeof delay === "number" ? delay : 250);
+  function profileChanged() {
+    save(K.likes, profile.likes);
+    save(K.restrictions, profile.restrictions);
+    renderProfile();
+    if (spot) renderNearby();
   }
 
-  async function refreshReels(options) {
-    const silent = Boolean(options && options.silent);
-    const r = window.ringler;
-    if (!r) return;
-
-    if (!silent) {
-      els.refreshBtn.disabled = true;
-      els.refreshIcon.classList.add("is-spinning");
+  $('#likes-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = $('#likes-input');
+    if (addTo(profile.likes, input.value)) {
+      input.value = '';
+      profileChanged();
+      toast('Added to your likes');
+    } else if (input.value.trim()) {
+      toast('That’s already on your list');
     }
+  });
 
-    try {
-      const result = await r.list(COLLECTION);
-      state.records = result && Array.isArray(result.records) ? result.records.filter(function (rec) { return rec && typeof rec === "object"; }) : [];
-      state.loadError = "";
-    } catch (err) {
-      state.loadError = friendlyError(err, "Couldn\u2019t load your queue. Check your connection and tap Refresh.");
+  $('#restr-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = $('#restr-input');
+    if (addTo(profile.restrictions, input.value)) {
+      input.value = '';
+      profileChanged();
+      toast('Restriction added');
+    } else if (input.value.trim()) {
+      toast('That’s already on your list');
     }
+  });
 
-    await updatePending();
+  /* ======================================================================
+     3. Pantry typed list (saved on this device)
+     ====================================================================== */
+  var pantry = sanitizeList(load(K.pantry, []));
+  var PANTRY_SUGGEST = ['Eggs', 'Rice', 'Bread', 'Tortillas', 'Chicken', 'Ground beef', 'Canned tuna', 'Black beans', 'Peanut butter', 'Milk', 'Greek yogurt', 'Cheese', 'Pasta', 'Oats', 'Bananas', 'Apples', 'Frozen veggies', 'Spinach', 'Avocado', 'Potatoes', 'Cottage cheese', 'Protein powder', 'Cereal', 'Salsa'];
 
-    if (state.pendingKnown && state.pendingRaw === 0) {
-      state.pendingLocal = [];
+  var pantryList = $('#pantry-list');
+  var pantryQuick = $('#pantry-quick');
+  var pantryEmpty = $('#pantry-empty');
+  var pantrySummary = $('#pantry-summary');
+
+  function renderPantry() {
+    renderChips(pantryList, pantry, function (i) { pantry.splice(i, 1); pantryChanged(); });
+    renderQuickAdds(pantryQuick, pantry, PANTRY_SUGGEST, pantryChanged);
+    pantryEmpty.hidden = pantry.length > 0;
+    if (!pantry.length) {
+      pantrySummary.hidden = true;
     } else {
-      const serverKeys = {};
-      state.records.forEach(function (rec) {
-        const key = canonicalKey(rec.reel_url);
-        if (key) serverKeys[key] = true;
-      });
-      state.pendingLocal = state.pendingLocal.filter(function (item) {
-        return !serverKeys[item._key];
-      });
-    }
-
-    state.pending = Math.max(state.pendingRaw, state.pendingLocal.length);
-    state.lastRefreshAt = Date.now();
-    renderQueue();
-    updateSyncPill();
-
-    if (!silent) {
-      els.refreshBtn.disabled = false;
-      els.refreshIcon.classList.remove("is-spinning");
+      var a = analyzeHome();
+      pantrySummary.hidden = false;
+      pantrySummary.dataset.tone = a.enough ? 'yes' : 'no';
+      pantrySummary.textContent = a.enough
+        ? '✓ Enough for a meal at home right now.'
+        : 'Not quite a full meal yet — add ' + a.missing.join(' and ') + '.';
     }
   }
 
-  /* ---------- Handoff ---------- */
+  function pantryChanged() {
+    save(K.pantry, pantry);
+    renderPantry();
+    if (!eatResults.hidden) renderHomeCard();
+  }
 
-  function findExistingRecord(key) {
-    if (!key) return null;
-    const all = state.pendingLocal.concat(state.records);
-    for (let i = 0; i < all.length; i += 1) {
-      if (canonicalKey(all[i].reel_url) === key) return all[i];
+  $('#pantry-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = $('#pantry-input');
+    if (addTo(pantry, input.value)) {
+      input.value = '';
+      pantryChanged();
+      toast('Added to your pantry');
+    } else if (input.value.trim()) {
+      toast('That’s already on the list');
+    }
+  });
+
+  /* ======================================================================
+     4. Food brain — simple meal ideas from the pantry list
+     ====================================================================== */
+  var GROUPS = {
+    protein: ['egg', 'chicken', 'beef', 'steak', 'turkey', 'pork', 'tuna', 'salmon', 'fish', 'shrimp', 'tofu', 'tempeh', 'beans', 'bean', 'lentils', 'lentil', 'chickpea', 'yogurt', 'yoghurt', 'cottage cheese', 'milk', 'protein powder', 'protein shake', 'whey', 'deli', 'ham', 'sausage', 'bacon', 'cheese', 'mince', 'ground', 'rotisserie'],
+    carb: ['rice', 'pasta', 'bread', 'tortilla', 'wrap', 'oats', 'oatmeal', 'potato', 'quinoa', 'cereal', 'cracker', 'noodle', 'bagel', 'couscous', 'bun', 'roll', 'granola', 'spaghetti', 'macaroni', 'ramen', 'pita'],
+    produce: ['banana', 'apple', 'orange', 'berr', 'strawberr', 'blueberr', 'grape', 'mango', 'avocado', 'spinach', 'kale', 'lettuce', 'salad', 'tomato', 'cucumber', 'broccoli', 'carrot', 'carrot', 'pepper', 'onion', 'frozen veg', 'veggie', 'vegetable', 'veg', 'peach', 'pear', 'melon', 'pineapple', 'lemon', 'fruit', 'mushroom', 'zucchini', 'cabbage', 'corn', 'peas', 'green bean']
+  };
+
+  function itemMatches(item, words) {
+    var s = String(item).toLowerCase();
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (w === 'egg' && /eggplant/.test(s)) continue;
+      var re = new RegExp('(^|[^a-z])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      if (re.test(s)) return true;
+    }
+    return false;
+  }
+
+  function findItem(items, words, used) {
+    for (var i = 0; i < items.length; i++) {
+      if (used && used[items[i]]) continue;
+      if (itemMatches(items[i], words)) return items[i];
     }
     return null;
   }
 
-  async function handOff(input) {
-    const norm = normalizeReelUrl(input.reelUrl);
-    if (!norm.ok) return { ok: false, error: norm.error };
+  var MEAT = ['chicken', 'beef', 'steak', 'pork', 'turkey', 'tofu', 'tempeh', 'salmon', 'tuna', 'shrimp', 'fish', 'sausage', 'beans', 'lentils', 'chickpea', 'ground', 'mince', 'rotisserie', 'bacon', 'ham', 'egg'];
+  var BREADISH = ['bread', 'bagel', 'toast', 'roll', 'bun', 'tortilla', 'wrap', 'pita'];
 
-    const existing = findExistingRecord(norm.key);
-    if (existing) {
-      return { ok: true, duplicate: true, queued: Boolean(existing._pending), record: existing, key: norm.key };
+  var MEAL_RULES = [
+    { slots: [['egg'], BREADISH],
+      title: function (p) { return /tortilla|wrap|pita/.test(p[1]) ? 'Breakfast wrap' : 'Egg toast'; },
+      how: function (p) { return 'Cook the ' + p[0] + ' and pile onto toasted ' + p[1] + '. Hot sauce if you’ve got it.'; } },
+    { slots: [['tortilla', 'wrap'], ['cheese']],
+      title: function () { return 'Cheesy quesadilla'; },
+      how: function (p) { return 'Stuff the ' + p[0] + ' with ' + p[1] + ', fold, and toast in a pan until melty.'; } },
+    { slots: [['tuna'], ['bread', 'tortilla', 'cracker', 'crackers', 'pasta', 'rice']],
+      title: function (p) { return 'Tuna on ' + p[1]; },
+      how: function (p) { return 'Drain the ' + p[0] + ', pile it on the ' + p[1] + (/pasta|rice/.test(p[1]) ? '' : ' with mayo or a squeeze of lemon') + ', and eat.'; } },
+    { slots: [['rice', 'tortilla'], ['beans', 'lentils', 'chickpea']],
+      title: function () { return 'Rice and beans'; },
+      how: function (p) { return 'Warm the ' + p[0] + ' and ' + p[1] + ' together — add salsa or cheese if you’ve got it.'; } },
+    { slots: [['rice', 'quinoa', 'couscous', 'noodle', 'ramen', 'potato'], MEAT],
+      title: function () { return 'Protein bowl'; },
+      how: function (p) { return 'Warm up the ' + p[0] + ' and ' + p[1] + ', throw them in a bowl, and add sauce or anything fresh you’ve got.'; } },
+    { slots: [['pasta', 'spaghetti', 'macaroni', 'noodle', 'ramen'], ['pasta sauce', 'sauce', 'pesto', 'tomato', 'cheese', 'tuna', 'chicken', 'beans', 'spinach', 'broccoli', 'butter', 'veggie', 'veggie', 'frozen veg', 'peas', 'corn', 'beef', 'sausage']],
+      title: function () { return 'Quick pasta'; },
+      how: function (p) { return 'Boil the ' + p[0] + ', toss with ' + p[1] + ', and top with cheese or pepper.'; } },
+    { slots: [['rice', 'noodle', 'ramen'], ['frozen veg', 'veggie', 'vegetable', 'broccoli', 'spinach', 'pepper', 'carrot', 'kale', 'onion', 'cabbage', 'mushroom', 'zucchini', 'peas', 'corn', 'green bean']],
+      title: function () { return 'Veggie stir-fry'; },
+      how: function (p) { return 'Fry the ' + p[1] + ' in a hot pan, add the ' + p[0] + ', and splash on soy sauce or whatever sauce you’ve got.'; } },
+    { slots: [['lettuce', 'salad', 'spinach', 'kale', 'greens', 'tomato', 'cucumber', 'avocado', 'broccoli', 'carrot', 'pepper'], ['chicken', 'tuna', 'egg', 'beans', 'chickpea', 'tofu', 'cheese', 'salmon', 'shrimp', 'beef', 'steak', 'turkey', 'ham', 'bacon']],
+      title: function () { return 'Big salad'; },
+      how: function (p) { return 'Chop the ' + p[0] + ' and ' + p[1] + ', toss together, and hit it with oil, lemon or dressing.'; } },
+    { slots: [BREADISH, ['peanut butter', 'pb', 'jam', 'jelly', 'honey', 'cheese', 'turkey', 'ham', 'chicken', 'tuna', 'egg', 'avocado', 'hummus', 'deli', 'salami', 'nutella', 'banana', 'bacon', 'lettuce']],
+      title: function (p) { return /tortilla|wrap|pita/.test(p[0]) ? 'Quick wrap' : 'Sandwich'; },
+      how: function (p) { return 'Stack the ' + p[1] + ' on the ' + p[0] + ' and press it together — toasted is even better.'; } },
+    { slots: [['oats', 'oatmeal', 'porridge'], ['milk', 'yogurt', 'yoghurt', 'banana', 'berr', 'strawberr', 'blueberr', 'apple', 'peanut butter', 'pb', 'honey', 'protein powder', 'jam']],
+      title: function () { return 'Oats'; },
+      how: function (p) { return 'Cook the ' + p[0] + ' with ' + p[1] + ' — microwave or overnight in the fridge both work.'; } },
+    { slots: [['yogurt', 'yoghurt', 'cottage cheese'], ['banana', 'berr', 'strawberr', 'blueberr', 'fruit', 'apple', 'granola', 'oats', 'honey', 'peanut butter', 'pb', 'mango', 'peach', 'pineapple', 'cereal']],
+      title: function () { return 'Yogurt bowl'; },
+      how: function (p) { return 'Spoon the ' + p[0] + ' into a bowl and top with ' + p[1] + '.'; } },
+    { slots: [['milk', 'yogurt', 'yoghurt', 'juice', 'oat milk', 'almond milk'], ['banana', 'berr', 'strawberr', 'blueberr', 'mango', 'peach', 'pineapple', 'fruit', 'avocado', 'peanut butter', 'pb', 'oats', 'protein powder', 'spinach']],
+      title: function () { return 'Blender smoothie'; },
+      how: function (p) { return 'Blend the ' + p[0] + ' with ' + p[1] + ' and drink it down.'; } },
+    { slots: [['cereal', 'granola'], ['milk', 'yogurt', 'yoghurt']],
+      title: function () { return 'Cereal'; },
+      how: function (p) { return 'Bowl, ' + p[0] + ', ' + p[1] + ' — done in thirty seconds.'; } },
+    { slots: [['potato'], ['cheese', 'butter', 'beans', 'salsa', 'chicken', 'beef', 'tuna', 'yogurt', 'yoghurt', 'cottage cheese', 'broccoli', 'egg', 'bacon', 'ham', 'corn']],
+      title: function () { return 'Loaded baked potato'; },
+      how: function (p) { return 'Microwave the ' + p[0] + ' until soft, split it, and pile on ' + p[1] + '.'; } },
+    { slots: [MEAT, ['rice', 'pasta', 'bread', 'tortilla', 'potato', 'quinoa', 'couscous', 'crackers', 'cracker', 'noodle', 'banana', 'apple', 'berr', 'salad', 'spinach', 'tomato', 'avocado', 'veggie', 'frozen veg', 'fruit', 'peas', 'corn']],
+      title: function () { return 'Simple plate'; },
+      how: function (p) { return 'Put the ' + p[0] + ' and ' + p[1] + ' on a plate and call it a meal.'; } },
+    { slots: [['cheese', 'peanut butter', 'pb', 'hummus', 'avocado', 'banana', 'apple', 'berr', 'yogurt', 'yoghurt', 'crackers', 'cracker', 'bread', 'milk', 'nuts', 'almonds', 'trail mix', 'granola', 'carrot', 'cucumber', 'pepper'], ['cheese', 'peanut butter', 'pb', 'hummus', 'avocado', 'banana', 'apple', 'berr', 'yogurt', 'yoghurt', 'crackers', 'cracker', 'bread', 'milk', 'nuts', 'almonds', 'trail mix', 'granola', 'carrot', 'cucumber', 'pepper', 'honey', 'jam']],
+      title: function () { return 'No-cook snack plate'; },
+      how: function (p) { return 'Throw the ' + p[0] + ' and ' + p[1] + ' on a plate — no cooking, just eating.'; } }
+  ];
+
+  function matchRule(rule, items) {
+    var used = Object.create(null);
+    var picks = [];
+    for (var s = 0; s < rule.slots.length; s++) {
+      var found = findItem(items, rule.slots[s], used);
+      if (!found) return null;
+      used[found] = true;
+      picks.push(found);
     }
+    return picks;
+  }
 
-    const payload = {
-      reel_url: norm.url,
-      goal: normalizeGoal(input.goal),
-      note: str(input.note).trim().slice(0, MAX_NOTE),
-      status: "queued",
-      trigger_word: "",
-      commented: "",
-      freebie_kind: "",
-      freebie_url: "",
-      report: "",
-      decision: "",
+  function analyzeHome() {
+    var items = pantry.slice();
+    var hasProtein = !!findItem(items, GROUPS.protein);
+    var hasCarb = !!findItem(items, GROUPS.carb);
+    var hasProduce = !!findItem(items, GROUPS.produce);
+    var enough = hasProtein && (hasCarb || hasProduce);
+    var ideas = [];
+    for (var i = 0; i < MEAL_RULES.length; i++) {
+      var picks = matchRule(MEAL_RULES[i], items);
+      if (!picks) continue;
+      var lower = picks.map(function (x) { return x.toLowerCase(); });
+      var title = MEAL_RULES[i].title(lower);
+      if (ideas.some(function (x) { return x.title === title; })) continue;
+      ideas.push({ title: title, how: MEAL_RULES[i].how(lower) });
+      if (ideas.length >= 3) break;
+    }
+    var missing = [];
+    if (!hasProtein) missing.push('a protein (eggs, chicken, beans, yogurt…)');
+    if (!hasCarb && !hasProduce) missing.push('a carb or something fresh (rice, bread, pasta, fruit…)');
+    else if (!hasCarb) missing.push('a carb (rice, bread, pasta, tortillas…)');
+    return { items: items, enough: enough, ideas: ideas, missing: missing };
+  }
+
+  /* ======================================================================
+     5. "What should I eat now" — home first, then nearby via maps links
+     ====================================================================== */
+  var eatBtn = $('#eatnow-btn');
+  var eatBtnText = $('#eatnow-btn-text');
+  var eatStatus = $('#eatnow-status');
+  var eatResults = $('#eatnow-results');
+  var homeCard = $('#home-card');
+  var nearby = $('#nearby');
+  var nearbySummaryText = $('#nearby-summary-text');
+  var nearbyWhere = $('#nearby-where');
+  var mapEl = $('#map');
+  var mapNote = $('#map-note');
+  var placeList = $('#place-list');
+  var cravingForm = $('#craving-form');
+  var cravingInput = $('#craving-input');
+  var fallbackForm = $('#fallback-form');
+  var fallbackInput = $('#fallback-input');
+  var fallbackErr = $('#fallback-err');
+
+  var spot = null;       // {lat, lng, label}
+  var craving = '';
+  var eatBusy = false;
+  var fallbackBusy = false;
+
+  function ideasHtml(ideas) {
+    return '<ol class="ideas">' + ideas.map(function (idea, i) {
+      return '<li><span class="idea__num" aria-hidden="true">' + (i + 1) + '</span><div><strong>' + esc(idea.title) + '</strong><p>' + esc(idea.how) + '</p></div></li>';
+    }).join('') + '</ol>';
+  }
+
+  function renderHomeCard() {
+    var a = analyzeHome();
+    if (a.enough) {
+      homeCard.className = 'home-card home-card--yes';
+      var html = '<p class="home-card__kicker">You’ve got enough at home</p>' +
+        '<h3 class="home-card__title">Just go home and make it 🏠</h3>';
+      if (a.ideas.length) {
+        html += '<p class="home-card__copy">From the ' + a.items.length + (a.items.length === 1 ? ' thing' : ' things') + ' on your pantry list:</p>' + ideasHtml(a.ideas);
+      } else {
+        html += '<p class="home-card__copy">Put together a plate from what you listed: ' + esc(a.items.slice(0, 8).join(', ')) + '.</p>';
+      }
+      homeCard.innerHTML = html;
+      return;
+    }
+    homeCard.className = 'home-card home-card--no';
+    var no = '<p class="home-card__kicker">At home right now</p><h3 class="home-card__title">Not quite a full meal yet</h3>';
+    if (!a.items.length) {
+      no += '<p class="home-card__copy">Your pantry list is empty, so it’s hard to say. Add what you’ve got and Eat Up will tell you when it’s enough for a meal.</p>';
+    } else {
+      no += '<p class="home-card__copy">You’ve listed ' + a.items.length + (a.items.length === 1 ? ' thing' : ' things') + ', but it’s not enough for a full meal on its own.</p>';
+      if (a.missing.length) no += '<p class="home-card__hint">Add ' + esc(a.missing.join(' and ')) + ' to unlock home meals.</p>';
+      if (a.ideas.length) no += ideasHtml(a.ideas);
+    }
+    no += '<a class="home-card__link" href="#pantry">Update pantry &amp; fridge</a>';
+    homeCard.innerHTML = no;
+  }
+
+  var RESTR_MAP = [
+    [/vegetarian/i, 'vegetarian'],
+    [/vegan/i, 'vegan'],
+    [/gluten/i, 'gluten free'],
+    [/dairy|lactose/i, 'dairy free'],
+    [/nut|peanut/i, 'nut free'],
+    [/shellfish|seafood/i, 'no shellfish'],
+    [/halal/i, 'halal'],
+    [/kosher/i, 'kosher'],
+    [/pork/i, 'no pork'],
+    [/beef/i, 'no beef']
+  ];
+
+  function restrictionQuery() {
+    var out = [];
+    profile.restrictions.forEach(function (r) {
+      var t = r.trim();
+      if (!t) return;
+      var mapped = null;
+      for (var i = 0; i < RESTR_MAP.length; i++) {
+        if (RESTR_MAP[i][0].test(t)) { mapped = RESTR_MAP[i][1]; break; }
+      }
+      var q = mapped || t;
+      if (!out.some(function (x) { return x.toLowerCase() === q.toLowerCase(); })) out.push(q);
+    });
+    return out.join(' ');
+  }
+
+  function mapsLinks(term, at) {
+    var rq = restrictionQuery();
+    var coord = at.lat.toFixed(4) + ',' + at.lng.toFixed(4);
+    var gq = [term, rq, 'near ' + coord].filter(Boolean).join(' ');
+    return {
+      g: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(gq),
+      a: 'https://maps.apple.com/?q=' + encodeURIComponent([term, rq].filter(Boolean).join(' ')) + '&ll=' + coord
     };
+  }
 
-    let result;
-    try {
-      result = await window.ringler.add(COLLECTION, payload);
-    } catch (err) {
-      return { ok: false, error: friendlyError(err, "Couldn\u2019t hand this Reel off. Check your connection and try again.") };
+  var EMOJI = [
+    [/taco|burrito|mexic|chipotle|quesadilla/, '🌯'],
+    [/pizza/, '🍕'],
+    [/chicken|wing/, '🍗'],
+    [/burger|beef|steak/, '🍔'],
+    [/sushi|poke|fish|salmon|tuna/, '🍣'],
+    [/salad|greens|veggie/, '🥗'],
+    [/pasta|noodle|italian/, '🍝'],
+    [/rice|teriyaki|stir/, '🍚'],
+    [/smoothie|shake|juice/, '🥤'],
+    [/coffee|cafe|espresso/, '☕'],
+    [/breakfast|egg|pancake/, '🍳'],
+    [/sandwich|sub|deli/, '🥪'],
+    [/soup/, '🍲'],
+    [/grocery|market|store/, '🛒'],
+    [/fast/, '🍟'],
+    [/fruit|apple|banana/, '🍎'],
+    [/oat|cereal|granola/, '🥣'],
+    [/yogurt/, '🥛'],
+    [/mediterr|hummus|falafel|gyro/, '🥙'],
+    [/indian|curry/, '🍛'],
+    [/thai|asian|chinese|ramen|pho/, '🍜']
+  ];
+  function emojiFor(term) {
+    var t = String(term).toLowerCase();
+    for (var i = 0; i < EMOJI.length; i++) if (EMOJI[i][0].test(t)) return EMOJI[i][1];
+    return '🍽️';
+  }
+
+  function nearbyTerms() {
+    var out = [];
+    var seen = Object.create(null);
+    function add(label, q, tag) {
+      var k = String(q).toLowerCase().trim();
+      if (!k || seen[k]) return;
+      seen[k] = true;
+      out.push({ label: label, q: String(q).trim(), tag: tag });
     }
+    if (craving) add(craving, craving, 'craving');
+    profile.likes.slice(0, 5).forEach(function (l) { add(l, l, 'like'); });
+    add('Fast food', 'fast food', 'quick');
+    add('Smoothie or shake', 'smoothie', 'quick');
+    add('Sandwich shop', 'sandwich', 'quick');
+    add('Grocery store', 'grocery store', 'grab');
+    return out;
+  }
 
-    const created = new Date().toISOString();
+  function mapLink(text, cls, href) {
+    var a = document.createElement('a');
+    a.className = cls;
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.appendChild(document.createTextNode(text + ' '));
+    var s = document.createElement('span');
+    s.setAttribute('aria-hidden', 'true');
+    s.textContent = '↗';
+    a.appendChild(s);
+    return a;
+  }
 
-    if (result && result.queued) {
-      const localId = result.local != null ? String(result.local) : "local-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
-      const local = Object.assign({}, payload, {
-        id: localId,
-        _localId: localId,
-        _created: created,
-        _pending: true,
-        _key: norm.key,
-      });
-      state.pendingLocal.unshift(local);
-      state.pending = Math.max(state.pendingRaw, state.pendingLocal.length);
-      updateSyncPill();
-      renderQueue();
-      updatePending();
-      return { ok: true, duplicate: false, queued: true, record: local, key: norm.key };
-    }
+  function placeCard(term) {
+    var links = mapsLinks(term.q, spot);
+    var rq = restrictionQuery();
+    var li = document.createElement('li');
+    li.className = 'place-card';
+    var top = document.createElement('div');
+    top.className = 'place-card__top';
+    var em = document.createElement('span');
+    em.className = 'place-card__emoji';
+    em.setAttribute('aria-hidden', 'true');
+    em.textContent = emojiFor(term.q);
+    var info = document.createElement('div');
+    var h3 = document.createElement('h3');
+    h3.className = 'place-card__name';
+    h3.textContent = term.label;
+    var p = document.createElement('p');
+    p.className = 'place-card__tag';
+    var tagText = term.tag === 'like' ? 'Matches your likes' : term.tag === 'grab' ? 'Grab & go' : term.tag === 'craving' ? 'Your craving' : 'Quick bite';
+    p.textContent = tagText + (rq ? ' · ' + rq : '');
+    info.appendChild(h3);
+    info.appendChild(p);
+    top.appendChild(em);
+    top.appendChild(info);
+    var row = document.createElement('div');
+    row.className = 'place-card__links';
+    row.appendChild(mapLink('Google Maps', 'btn-map btn-map--g', links.g));
+    row.appendChild(mapLink('Apple Maps', 'btn-map btn-map--a', links.a));
+    li.appendChild(top);
+    li.appendChild(row);
+    return li;
+  }
 
-    const id = result && result.id != null ? String(result.id) : "";
-    const record = Object.assign({}, payload, {
-      id: id,
-      _created: created,
-      _key: norm.key,
+  function renderNearby() {
+    if (!spot) return;
+    placeList.innerHTML = '';
+    nearbyTerms().forEach(function (t) { placeList.appendChild(placeCard(t)); });
+  }
+
+  /* ---- Leaflet map (loaded only when needed) ---- */
+  var map = null;
+  var markerLayer = null;
+  var leafletPromise = null;
+
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (leafletPromise) return leafletPromise;
+    leafletPromise = new Promise(function (resolve, reject) {
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(css);
+      var s = document.createElement('script');
+      s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      s.async = true;
+      s.onload = function () { window.L ? resolve(window.L) : reject(new Error('leaflet')); };
+      s.onerror = function () { reject(new Error('leaflet')); };
+      document.head.appendChild(s);
     });
-
-    if (id) {
-      state.records = [record].concat(state.records.filter(function (rec) { return String(rec.id) !== id; }));
-    } else {
-      state.records = [record].concat(state.records);
-    }
-    renderQueue();
-    return { ok: true, duplicate: false, queued: false, record: record, key: norm.key };
+    return leafletPromise;
   }
 
-  function cleanShareParams() {
-    try {
-      const u = new URL(window.location.href);
-      SHARE_KEYS.forEach(function (key) { u.searchParams.delete(key); });
-      const search = u.searchParams.toString();
-      window.history.replaceState(null, "", u.pathname + (search ? "?" + search : "") + u.hash);
-    } catch (err) {
-      /* history is a nicety, not a requirement */
-    }
-  }
-
-  async function handleShareArrival() {
-    const loc = new URL(window.location.href);
-    const rawUrl = str(loc.searchParams.get("url")).trim();
-    const rawText = str(loc.searchParams.get("text")).trim();
-    const rawTitle = str(loc.searchParams.get("title")).trim();
-    if (!rawUrl && !rawText && !rawTitle) return false;
-
-    let candidate = rawUrl ? firstUrl(rawUrl) : "";
-    if (!candidate) candidate = extractUrlFromText(rawText) || extractUrlFromText(rawTitle) || "";
-
-    const norm = normalizeReelUrl(candidate);
-    if (!norm.ok) {
-      if (candidate) els.reelUrl.value = candidate;
-      else if (rawText && rawText.length <= MAX_NOTE) els.note.value = rawText;
-      setUrlError("That share didn\u2019t include an Instagram Reel link. Paste it below and try again.");
-      cleanShareParams();
-      showComposer();
-      return false;
-    }
-
-    const result = await handOff({ reelUrl: norm.url, goal: "decide", note: "" });
-    if (result.ok) {
-      cleanShareParams();
-      showReceipt(result);
-      renderQueue();
-      return true;
-    }
-
-    els.reelUrl.value = norm.url;
-    setUrlError(result.error);
-    showComposer();
-    return false;
-  }
-
-  /* ---------- Receipt + composer ---------- */
-
-  function showComposer(options) {
-    state.receipt = null;
-    els.receipt.hidden = true;
-    els.formWrap.hidden = false;
-    if (options && options.clear) {
-      els.handoffForm.reset();
-      setUrlError("");
-    }
-  }
-
-  function showReceipt(result, options) {
-    state.receipt = result;
-    els.formWrap.hidden = true;
-    els.receipt.hidden = false;
-
-    const rec = result.record || {};
-    const duplicate = Boolean(result.duplicate);
-    const queued = Boolean(result.queued);
-    const seal = duplicate ? "duplicate" : queued ? "queued" : "done";
-
-    els.receiptSeal.dataset.seal = seal;
-    Array.prototype.forEach.call(els.receiptSeal.querySelectorAll("[data-seal-icon]"), function (icon) {
-      icon.hidden = icon.dataset.sealIcon !== seal;
+  function showMap(lat, lng) {
+    loadLeaflet().then(function (L) {
+      mapEl.hidden = false;
+      if (!map) {
+        map = L.map(mapEl, { scrollWheelZoom: false }).setView([lat, lng], 14);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+      }
+      if (markerLayer) { map.removeLayer(markerLayer); markerLayer = null; }
+      markerLayer = L.layerGroup().addTo(map);
+      L.circle([lat, lng], {
+        radius: 1609, color: '#E8552A', weight: 2, dashArray: '6 8',
+        fillColor: '#E8552A', fillOpacity: 0.08
+      }).addTo(markerLayer);
+      L.circleMarker([lat, lng], {
+        radius: 9, color: '#FFFFFF', weight: 3, fillColor: '#E8552A', fillOpacity: 1
+      }).addTo(markerLayer);
+      map.setView([lat, lng], 14);
+      mapNote.hidden = false;
+      mapNote.textContent = 'You’re the dot. The dashed ring is about a mile — a quick bite radius. Map © OpenStreetMap.';
+      setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 120);
+    }).catch(function () {
+      mapEl.hidden = true;
+      mapNote.hidden = false;
+      mapNote.textContent = 'The map couldn’t load right now — the map links below still work.';
     });
-
-    let eyebrow;
-    let title;
-    let copy;
-
-    if (duplicate) {
-      eyebrow = "Already handed over";
-      title = "Already in your queue.";
-      if (queued) {
-        copy = "This Reel is already saved on this phone and waiting for signal. You\u2019ll find it in the queue below.";
-      } else {
-        const when = formatWhen(rec._created);
-        copy = "This Reel was already handed over" + (when ? " " + when : "") + ". You\u2019ll find it in the queue below.";
-      }
-    } else if (queued) {
-      eyebrow = "Saved for later";
-      title = "Saved for your agent.";
-      copy = "No signal right now, so this Reel is waiting safely on your phone. It\u2019ll sync to your drop box as soon as you\u2019re back online, ready for your agent to pick up.";
-    } else {
-      eyebrow = "Handoff received";
-      title = "It\u2019s in your agent\u2019s drop box.";
-      const goal = normalizeGoal(rec.goal);
-      if (goal === "decide") {
-        copy = "It waits in the drop box until your agent checks it \u2014 nothing is sent automatically. When it picks this up, it\u2019ll watch the Reel, read the caption, and only comment if there\u2019s a trigger word.";
-      } else {
-        copy = "It waits in the drop box until your agent checks it \u2014 nothing is sent automatically. It\u2019ll pick this up with the goal \u201c" + goalLabel(goal) + ",\u201d watch the Reel, read the caption, and only comment if there\u2019s a trigger word.";
-      }
-    }
-
-    els.receiptEyebrow.textContent = eyebrow;
-    els.receiptTitle.textContent = title;
-    els.receiptCopy.textContent = copy;
-
-    const url = safeHttpUrl(rec.reel_url);
-    if (url) {
-      els.receiptLink.hidden = false;
-      els.receiptLink.href = url;
-      els.receiptLinkText.textContent = prettyUrl(url);
-    } else {
-      els.receiptLink.hidden = true;
-      els.receiptLink.removeAttribute("href");
-    }
-
-    if (options && options.focus) {
-      try {
-        els.receiptTitle.focus({ preventScroll: true });
-      } catch (err) {
-        els.receiptTitle.focus();
-      }
-    }
   }
 
-  function setUrlError(message) {
-    if (message) {
-      els.urlError.textContent = message;
-      els.urlError.hidden = false;
-      els.urlField.classList.add("is-error");
-      els.reelUrl.setAttribute("aria-invalid", "true");
-    } else {
-      els.urlError.textContent = "";
-      els.urlError.hidden = true;
-      els.urlField.classList.remove("is-error");
-      els.reelUrl.removeAttribute("aria-invalid");
-    }
-  }
+  nearby.addEventListener('toggle', function () {
+    if (nearby.open && map) setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 60);
+  });
 
-  function setSubmitting(flag) {
-    state.submitting = flag;
-    els.handoffSubmit.disabled = flag;
-    els.handoffSubmitText.textContent = flag ? "Handing off\u2026" : "Hand it to my agent";
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (state.submitting) return;
-
-    const norm = normalizeReelUrl(els.reelUrl.value);
-    if (!norm.ok) {
-      setUrlError(norm.error);
-      els.reelUrl.focus();
-      return;
-    }
-    setUrlError("");
-
-    const goalInput = els.handoffForm.querySelector('input[name="goal"]:checked');
-    const goal = goalInput ? goalInput.value : "decide";
-    const note = els.note.value.trim().slice(0, MAX_NOTE);
-
-    setSubmitting(true);
-    const result = await handOff({ reelUrl: norm.url, goal: goal, note: note });
-    setSubmitting(false);
-
-    if (!result.ok) {
-      setUrlError(result.error);
-      return;
-    }
-
-    els.handoffForm.reset();
-    setUrlError("");
-    showReceipt(result, { focus: true });
-    renderQueue();
-
-    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (els.receipt.scrollIntoView) {
-      els.receipt.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-    }
-  }
-
-  async function handlePaste() {
-    if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") {
-      els.reelUrl.focus();
-      showToast("Press and hold the link box to paste your Reel link.");
-      return;
-    }
-    try {
-      const text = await navigator.clipboard.readText();
-      if (!text || !text.trim()) {
-        els.reelUrl.focus();
-        showToast("Your clipboard is empty. Copy the Reel link from Instagram first.");
+  /* ---- Location ---- */
+  function locate() {
+    return new Promise(function (resolve, reject) {
+      if (!navigator.geolocation) {
+        var err = new Error('no-geo');
+        err.code = 0;
+        reject(err);
         return;
       }
-      els.reelUrl.value = firstUrl(text) || text.trim();
-      setUrlError("");
-      els.reelUrl.focus();
-      try {
-        els.reelUrl.setSelectionRange(els.reelUrl.value.length, els.reelUrl.value.length);
-      } catch (err) {
-        /* selection is optional */
-      }
-      showToast("Link pasted.");
-    } catch (err) {
-      els.reelUrl.focus();
-      showToast("Press and hold the link box to paste your Reel link.");
-    }
-  }
-
-  /* ---------- Agent brief + clipboard ---------- */
-
-  function buildBrief(rec) {
-    const url = safeHttpUrl(rec.reel_url) || str(rec.reel_url).trim();
-    const goal = normalizeGoal(rec.goal);
-    const note = str(rec.note).trim();
-    const lines = [
-      "Agent Eyes handoff",
-      "Reel: " + url,
-      "Goal: " + goalLabel(goal),
-    ];
-    if (note) lines.push("Note from Gil: " + note);
-    lines.push(
-      "",
-      "What I need you to do:",
-      "1. Watch the Reel and read its caption/description.",
-      "2. Check the caption for a trigger word \u2014 for example, \u201ccomment \u2018workflow\u2019 and I\u2019ll send you the full workflow.\u201d",
-      "3. If there is a trigger word, comment that word on the Reel to get the freebie. If there is no trigger word, do not comment.",
-      "4. Once the freebie arrives: if it is a PDF, read it. If it is an MCP link, connect through it and see what it offers.",
-      "5. Tell me what the Reel shows, what the freebie contains, and whether it is worth building or recreating."
-    );
-    if (goal === "inspiration") {
-      lines.push("", "Focus: inspiration \u2014 pull out the hooks, format, and ideas worth borrowing.");
-    } else if (goal === "recreate") {
-      lines.push("", "Focus: recreation \u2014 work out the steps, tools, and assets needed to remake it.");
-    } else {
-      lines.push("", "Focus: help me decide \u2014 summarize what it is and give me your recommendation.");
-    }
-    return lines.join("\n");
-  }
-
-  async function copyText(text) {
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function" && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-    } catch (err) {
-      /* fall through to the old way */
-    }
-    try {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.top = "0";
-      area.style.left = "-9999px";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.focus();
-      area.select();
-      area.setSelectionRange(0, area.value.length);
-      const ok = document.execCommand("copy");
-      area.remove();
-      return ok;
-    } catch (err) {
-      return false;
-    }
-  }
-
-  async function copyBrief(rec) {
-    if (!rec) return;
-    const text = buildBrief(rec);
-    const ok = await copyText(text);
-    if (ok) {
-      showToast("Brief copied. Paste it to your agent.");
-    } else {
-      window.prompt("Copy this brief for your agent:", text);
-    }
-  }
-
-  /* ---------- Queue rendering ---------- */
-
-  function getDisplayRecords() {
-    const serverKeys = {};
-    state.records.forEach(function (rec) {
-      const key = canonicalKey(rec.reel_url);
-      if (key) serverKeys[key] = true;
+      navigator.geolocation.getCurrentPosition(
+        function (pos) { resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }); },
+        function (e) { reject(e); },
+        { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
+      );
     });
-    const pending = state.pendingLocal.filter(function (item) {
-      return !serverKeys[item._key];
+  }
+
+  function showNearby() {
+    if (!spot) return;
+    var a = analyzeHome();
+    nearby.hidden = false;
+    nearby.open = !a.enough;
+    nearbySummaryText.textContent = a.enough ? 'Rather go out? Show places nearby' : 'Places nearby';
+    nearbyWhere.textContent = spot.label ? 'Around ' + spot.label : 'Around your location';
+    renderNearby();
+    showMap(spot.lat, spot.lng);
+  }
+
+  function onEatNow() {
+    if (eatBusy) return;
+    eatBusy = true;
+    eatBtn.disabled = true;
+    eatBtnText.textContent = 'Finding you…';
+    eatStatus.textContent = 'Checking your location and what’s around…';
+    eatResults.hidden = false;
+    fallbackForm.hidden = true;
+    fallbackErr.hidden = true;
+    renderHomeCard();
+
+    locate().then(function (pos) {
+      spot = { lat: pos.lat, lng: pos.lng, label: '' };
+      eatStatus.textContent = '';
+      showNearby();
+      eatResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }).catch(function (err) {
+      spot = null;
+      nearby.hidden = true;
+      fallbackForm.hidden = false;
+      eatStatus.textContent = (err && err.code === 1)
+        ? 'Location is turned off for this page. No problem — type your town or neighborhood below.'
+        : 'Couldn’t get your location. Try again, or type your town or neighborhood below.';
+      eatResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }).then(function () {
+      eatBusy = false;
+      eatBtn.disabled = false;
+      eatBtnText.textContent = 'What should I eat now';
     });
-    const items = pending.concat(state.records);
-    return items
-      .map(function (rec, index) { return { rec: rec, index: index }; })
-      .sort(function (a, b) {
-        const diff = dateValue(b.rec._created) - dateValue(a.rec._created);
-        return diff !== 0 ? diff : a.index - b.index;
+  }
+  eatBtn.addEventListener('click', onEatNow);
+
+  cravingForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = cravingInput.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!v) { cravingInput.focus(); return; }
+    craving = v;
+    cravingInput.value = '';
+    renderNearby();
+  });
+
+  fallbackForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (fallbackBusy) return;
+    var q = fallbackInput.value.replace(/\s+/g, ' ').trim();
+    fallbackErr.hidden = true;
+    if (!q) {
+      fallbackErr.textContent = 'Type a town or neighborhood first.';
+      fallbackErr.hidden = false;
+      return;
+    }
+    fallbackBusy = true;
+    var btn = fallbackForm.querySelector('button');
+    btn.disabled = true;
+    fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=1&language=en&format=json')
+      .then(function (res) {
+        if (!res.ok) throw new Error('net');
+        return res.json();
       })
-      .map(function (item) { return item.rec; });
+      .then(function (data) {
+        var r = data && data.results && data.results[0];
+        if (!r) {
+          fallbackErr.textContent = 'Couldn’t find “' + q + '”. Try a nearby town name.';
+          fallbackErr.hidden = false;
+          return;
+        }
+        spot = {
+          lat: r.latitude,
+          lng: r.longitude,
+          label: [r.name, r.admin1].filter(Boolean).join(', ')
+        };
+        eatStatus.textContent = '';
+        fallbackForm.hidden = true;
+        showNearby();
+        eatResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      })
+      .catch(function () {
+        fallbackErr.textContent = 'Couldn’t look that up — check your signal and try again.';
+        fallbackErr.hidden = false;
+      })
+      .then(function () {
+        fallbackBusy = false;
+        btn.disabled = false;
+      });
+  });
+
+  /* ======================================================================
+     6. Fridge & pantry photos — crew-only, via ringler SDK
+     ====================================================================== */
+  var R = window.ringler || null;
+  var photoGate = $('#photo-gate');
+  var photoGateText = $('#photo-gate-text');
+  var photoUploader = $('#photo-uploader');
+  var photoCamera = $('#photo-camera');
+  var photoLibrary = $('#photo-library');
+  var photoStatus = $('#photo-status');
+  var photoPending = $('#photo-pending');
+  var photoGrid = $('#photo-grid');
+  var photoEmpty = $('#photo-empty');
+  var photoBusy = false;
+
+  function setPending(n) {
+    n = Number(n) || 0;
+    photoPending.hidden = !n;
+    photoPending.textContent = n ? n + ' waiting for signal' : '';
   }
 
-  function waitingText(rec, statusKey, isPending, hasReport) {
-    if (isPending) return "";
-    switch (statusKey) {
-      case "queued":
-        return "Waiting in the drop box for your agent to open this Reel.";
-      case "watching":
-        return "Your agent is watching this Reel and reading the caption.";
-      case "commented":
-        return "Trigger word commented. Waiting for the freebie to arrive.";
-      case "no_trigger":
-        return "No trigger word, so no comment was posted.";
-      case "freebie":
-        return hasReport ? "" : "Freebie received. Your agent is putting together the report.";
-      case "ready":
-        return hasReport ? "" : "Ready for your call.";
-      case "blocked":
-        return "Your agent needs a hand with this one. Copy the brief and take a look.";
-      default:
-        return hasReport ? "" : "Waiting in the drop box for your agent to open this Reel.";
-    }
-  }
+  function refreshPhotos() {
+    if (!R || !R.crew) return Promise.resolve();
+    return Promise.resolve(R.list('pantry')).then(function (res) {
+      var recs = (res && Array.isArray(res.records) ? res.records : []).slice().sort(function (a, b) {
+        return String(b._created || '').localeCompare(String(a._created || ''));
+      });
+      photoGrid.innerHTML = '';
+      photoEmpty.hidden = recs.length > 0;
+      var chain = Promise.resolve();
+      recs.forEach(function (rec) {
+        chain = chain.then(function () {
+          var li = document.createElement('li');
+          li.className = 'photo-card';
+          var del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'photo-del';
+          del.setAttribute('aria-label', 'Delete photo');
+          del.textContent = '✕';
+          del.addEventListener('click', function () { deletePhoto(rec, del); });
 
-  function buildReelCard(rec) {
-    const node = els.reelTemplate.content.firstElementChild.cloneNode(true);
-    const id = rec.id != null ? String(rec.id) : str(rec._localId);
-    const isPending = Boolean(rec._pending);
-    const statusKey = normalizeStatus(rec.status);
-    const status = statusFor(rec.status);
-    const url = safeHttpUrl(rec.reel_url);
+          var ph = document.createElement('div');
+          ph.className = 'photo-card__ph';
+          ph.textContent = 'Photo will appear once it syncs';
+          li.appendChild(ph);
+          li.appendChild(del);
+          photoGrid.appendChild(li);
 
-    node.dataset.id = id;
-    if (isPending) node.dataset.pending = "true";
-
-    node.querySelector(".reel__kicker").textContent = reelLabel(rec.reel_url);
-
-    const dateEl = node.querySelector(".reel__date");
-    const dateText = formatWhen(rec._created);
-    if (dateText) dateEl.textContent = dateText;
-    else dateEl.hidden = true;
-
-    const statusEl = node.querySelector(".status");
-    statusEl.dataset.tone = status.tone;
-    statusEl.querySelector(".status__text").textContent = status.label;
-
-    const linkEl = node.querySelector(".reel__link");
-    linkEl.querySelector(".reel__link-text").textContent = prettyUrl(rec.reel_url);
-    if (url) {
-      linkEl.href = url;
-      linkEl.setAttribute("aria-label", "Open " + prettyUrl(url) + " on Instagram in a new tab");
-    } else {
-      linkEl.removeAttribute("href");
-      linkEl.removeAttribute("target");
-      linkEl.setAttribute("aria-disabled", "true");
-    }
-
-    node.querySelector(".tag__goal-text").textContent = goalLabel(rec.goal);
-
-    const note = str(rec.note).trim();
-    const noteEl = node.querySelector(".tag--note");
-    if (note) {
-      noteEl.hidden = false;
-      noteEl.textContent = "\u201c" + note + "\u201d";
-    }
-
-    if (isPending) {
-      const pendingEl = node.querySelector(".reel__pending");
-      pendingEl.hidden = false;
-      pendingEl.textContent = "Saved on this phone \u2014 waiting for signal.";
-    }
-
-    const reportEl = node.querySelector(".report");
-    const summary = str(rec.report).trim();
-    let hasReport = false;
-
-    if (summary) {
-      const summaryEl = reportEl.querySelector(".report__summary");
-      summaryEl.hidden = false;
-      summaryEl.textContent = summary;
-      hasReport = true;
-    }
-
-    const trigger = str(rec.trigger_word).trim();
-    const commented = yesNo(rec.commented);
-    let triggerLine = "";
-    if (trigger) {
-      triggerLine = "Trigger word: \u201c" + trigger + "\u201d";
-      if (commented === "yes") triggerLine += " \u2014 commented on the Reel.";
-      else if (commented === "no") triggerLine += " \u2014 not commented.";
-    } else if (commented === "yes") {
-      triggerLine = "Commented on the Reel.";
-    } else if (commented === "no" || statusKey === "no_trigger") {
-      triggerLine = "No trigger word found \u2014 no comment posted.";
-    }
-
-    if (triggerLine) {
-      const factEl = reportEl.querySelector(".fact--trigger");
-      factEl.hidden = false;
-      factEl.querySelector(".fact__text").textContent = triggerLine;
-      hasReport = true;
-    }
-
-    const kindRaw = str(rec.freebie_kind).trim().toLowerCase();
-    const kindLabel = FREEBIE_KINDS[kindRaw] || (kindRaw ? humanize(kindRaw) : "");
-    const freebieUrl = safeHttpUrl(rec.freebie_url);
-    if (kindLabel || freebieUrl) {
-      const factEl = reportEl.querySelector(".fact--freebie");
-      factEl.hidden = false;
-      const textEl = factEl.querySelector(".fact__text");
-      textEl.textContent = kindLabel ? "Freebie: " + kindLabel : "Freebie";
-      if (freebieUrl) {
-        textEl.appendChild(document.createTextNode(" \u00b7 "));
-        const a = document.createElement("a");
-        a.href = freebieUrl;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = "Open";
-        textEl.appendChild(a);
-      }
-      hasReport = true;
-    }
-
-    reportEl.hidden = !hasReport;
-
-    const waiting = waitingText(rec, statusKey, isPending, hasReport);
-    const waitingEl = node.querySelector(".reel__waiting");
-    if (waiting) {
-      waitingEl.hidden = false;
-      waitingEl.textContent = waiting;
-    }
-
-    const decision = normalizeDecision(rec.decision);
-    const decisionEl = node.querySelector(".decision");
-    const showDecision = statusKey === "ready" || statusKey === "freebie" || Boolean(decision);
-    if (showDecision) {
-      decisionEl.hidden = false;
-      const saving = state.savingDecisionId != null && String(state.savingDecisionId) === id;
-      Array.prototype.forEach.call(decisionEl.querySelectorAll(".decision__btn"), function (btn) {
-        const value = btn.dataset.decision;
-        btn.setAttribute("aria-pressed", decision === value ? "true" : "false");
-        btn.disabled = isPending || saving;
-        btn.addEventListener("click", function () {
-          setDecision(rec, value);
+          if (!rec.photo) return null;
+          return Promise.resolve(R.photoUrl(rec.photo)).then(function (url) {
+            if (!url) return;
+            var img = document.createElement('img');
+            img.alt = 'Fridge or pantry photo';
+            img.loading = 'lazy';
+            img.src = url;
+            img.onload = function () { if (ph.parentNode) ph.parentNode.removeChild(ph); };
+            li.appendChild(img);
+          }).catch(function () {});
         });
       });
-    }
-
-    const copyBtn = node.querySelector(".action-copy");
-    copyBtn.addEventListener("click", function () {
-      copyBrief(rec);
+      return chain;
+    }).catch(function (e) {
+      photoStatus.textContent = 'Couldn’t load your photos. ' + (e && e.message ? e.message : 'Try again in a moment.');
     });
+  }
 
-    const removeBtn = node.querySelector(".action-remove");
-    if (isPending || !id) {
-      removeBtn.disabled = true;
-      removeBtn.title = isPending ? "Available once this handoff has synced." : "This handoff can\u2019t be removed yet.";
-    } else {
-      removeBtn.addEventListener("click", function () {
-        removeRecord(rec);
+  function deletePhoto(rec, btn) {
+    var id = rec && rec.id;
+    if (!id) {
+      photoStatus.textContent = 'That photo hasn’t synced yet — it will clear on its own once it does.';
+      return;
+    }
+    btn.disabled = true;
+    Promise.resolve(R.remove('pantry', id)).then(function () {
+      photoStatus.textContent = 'Photo deleted.';
+      return refreshPhotos();
+    }).catch(function (e) {
+      btn.disabled = false;
+      photoStatus.textContent = 'Couldn’t delete that photo. ' + (e && e.message ? e.message : 'Try again.');
+    });
+  }
+
+  function handlePhoto(file) {
+    if (!file || photoBusy) return Promise.resolve();
+    if (!R || typeof R.upload !== 'function' || typeof R.add !== 'function') {
+      photoStatus.textContent = 'Photo upload isn’t available right now.';
+      return Promise.resolve();
+    }
+    photoBusy = true;
+    photoStatus.textContent = 'Saving photo…';
+    return Promise.resolve(R.upload(file)).then(function (up) {
+      var ref = up && (up.id || up.local);
+      if (!ref) throw new Error('No photo reference came back.');
+      return Promise.resolve(R.add('pantry', { photo: ref })).then(function (added) {
+        var queued = !!(up && up.queued) || !!(added && added.queued);
+        photoStatus.textContent = queued
+          ? 'Saved on this phone — it’ll sync when you have signal.'
+          : 'Photo saved to your fridge wall.';
+        return refreshPhotos();
       });
-    }
-
-    return node;
+    }).catch(function (e) {
+      photoStatus.textContent = 'Couldn’t save that photo. ' + (e && e.message ? e.message : 'Try again.');
+    }).then(function () { photoBusy = false; });
   }
 
-  function renderQueue() {
-    const items = getDisplayRecords();
-    const count = items.length;
-    els.queueCount.textContent = count + (count === 1 ? " Reel" : " Reels");
-
-    const hasError = Boolean(state.loadError);
-    els.queueError.hidden = !hasError;
-    if (hasError) els.queueErrorText.textContent = state.loadError;
-
-    const pendingCount = Math.max(0, Number(state.pending) || 0);
-    els.queuePending.hidden = pendingCount === 0;
-    if (pendingCount > 0) {
-      els.queuePendingText.textContent = pendingCount === 1
-        ? "1 handoff is waiting for signal. It\u2019ll sync by itself."
-        : pendingCount + " handoffs are waiting for signal. They\u2019ll sync by themselves.";
-    }
-
-    els.queueEmpty.hidden = count > 0 || hasError;
-
-    const frag = document.createDocumentFragment();
-    items.forEach(function (rec) {
-      frag.appendChild(buildReelCard(rec));
+  function bindPhotoInput(input) {
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      input.value = '';
+      var chain = Promise.resolve();
+      files.forEach(function (f) { chain = chain.then(function () { return handlePhoto(f); }); });
     });
-    els.reelList.replaceChildren(frag);
   }
+  bindPhotoInput(photoCamera);
+  bindPhotoInput(photoLibrary);
 
-  /* ---------- Decisions + removal ---------- */
-
-  async function setDecision(rec, decision) {
-    if (!rec || state.savingDecisionId != null) return;
-    const value = normalizeDecision(decision);
-    if (!value) return;
-    if (!rec.id || rec._pending) {
-      showToast("This handoff hasn\u2019t synced yet. Try again once you have signal.");
+  function initPhotos() {
+    if (!R) {
+      photoGate.hidden = false;
+      photoGateText.innerHTML = '<strong>Photo storage isn’t available right now.</strong> Your typed list below still works on this phone.';
       return;
     }
-    const previous = str(rec.decision);
-    if (previous === value) return;
-
-    state.savingDecisionId = String(rec.id);
-    rec.decision = value;
-    renderQueue();
-
-    try {
-      const result = await window.ringler.update(COLLECTION, rec.id, { decision: value });
-      state.savingDecisionId = null;
-      renderQueue();
-      if (result && result.queued) {
-        updatePending();
-        showToast("Decision saved on this phone. It\u2019ll sync when you have signal.");
-      } else {
-        showToast("Noted: " + decisionLabel(value) + ".");
-      }
-    } catch (err) {
-      rec.decision = previous;
-      state.savingDecisionId = null;
-      renderQueue();
-      showToast(friendlyError(err, "Couldn\u2019t save your decision. Try again."));
-    }
-  }
-
-  async function removeRecord(rec) {
-    if (!rec) return;
-    if (!rec.id || rec._pending) {
-      showToast("This handoff can\u2019t be removed yet.");
+    if (!R.crew) {
+      photoGate.hidden = false; // default copy: ask the owner for your crew link
       return;
     }
-    const ok = window.confirm("Remove this Reel from your queue? This can\u2019t be undone.");
-    if (!ok) return;
-
-    try {
-      await window.ringler.remove(COLLECTION, rec.id);
-      state.records = state.records.filter(function (item) { return String(item.id) !== String(rec.id); });
-      if (state.receipt && state.receipt.record && String(state.receipt.record.id) === String(rec.id)) {
-        showComposer({ clear: true });
-      }
-      renderQueue();
-      updateSyncPill();
-      showToast("Removed from your queue.");
-    } catch (err) {
-      showToast(friendlyError(err, "Couldn\u2019t remove this handoff. Try again."));
-    }
-  }
-
-  /* ---------- Events ---------- */
-
-  function setupInstall() {
-    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return;
-
-    window.addEventListener("beforeinstallprompt", function (event) {
-      event.preventDefault();
-      state.installPrompt = event;
-      els.installCard.hidden = false;
-    });
-
-    els.installBtn.addEventListener("click", async function () {
-      const prompt = state.installPrompt;
-      state.installPrompt = null;
-      if (!prompt) {
-        els.installCard.hidden = true;
-        return;
-      }
+    photoGate.hidden = true;
+    photoUploader.hidden = false;
+    if (typeof R.on === 'function') {
       try {
-        prompt.prompt();
-        const choice = await prompt.userChoice;
-        if (choice && choice.outcome === "accepted") {
-          showToast("Agent Eyes installed. Look for it in your Share sheet.");
-        }
-      } catch (err) {
-        /* the browser changed its mind; nothing to do */
-      }
-      els.installCard.hidden = true;
-    });
-
-    window.addEventListener("appinstalled", function () {
-      state.installPrompt = null;
-      els.installCard.hidden = true;
-      showToast("Agent Eyes installed.");
-    });
-  }
-
-  function bindRinglerEvents() {
-    const r = window.ringler;
-    if (r && typeof r.on === "function") {
-      r.on("sync", function (info) {
-        if (info && typeof info.pending === "number") {
-          state.pendingRaw = Math.max(0, Number(info.pending) || 0);
-          state.pendingKnown = true;
-          state.pending = Math.max(state.pendingRaw, state.pendingLocal.length);
-          updateSyncPill();
-        }
-        scheduleRefresh(250);
-      });
+        R.on('sync', function (info) {
+          setPending(info && typeof info.pending === 'number' ? info.pending : 0);
+        });
+      } catch (e) {}
     }
-
-    window.addEventListener("online", function () {
-      updateSyncPill();
-      if (state.ready) {
-        showToast("Back online. Syncing your handoffs.");
-        scheduleRefresh(100);
-      }
-    });
-
-    window.addEventListener("offline", function () {
-      updateSyncPill();
-      if (state.ready) showToast("You\u2019re offline. New handoffs will wait safely on this phone.");
-    });
-
-    document.addEventListener("visibilitychange", function () {
-      if (!document.hidden && state.ready && Date.now() - state.lastRefreshAt > 15000) {
-        refreshReels({ silent: true });
-      }
-    });
-  }
-
-  function bindUi() {
-    els.handoffForm.addEventListener("submit", handleSubmit);
-    els.reelUrl.addEventListener("input", function () { setUrlError(""); });
-    els.pasteBtn.addEventListener("click", handlePaste);
-
-    els.receiptCopyBtn.addEventListener("click", function () {
-      if (state.receipt && state.receipt.record) copyBrief(state.receipt.record);
-    });
-
-    els.sendAnotherBtn.addEventListener("click", function () {
-      showComposer({ clear: true });
-      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (els.composer.scrollIntoView) {
-        els.composer.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-      }
-      try {
-        els.reelUrl.focus({ preventScroll: true });
-      } catch (err) {
-        els.reelUrl.focus();
-      }
-    });
-
-    els.refreshBtn.addEventListener("click", async function () {
-      await refreshReels();
-      if (state.loadError) showToast(state.loadError);
-      else showToast("Queue refreshed.");
-    });
-
-    els.gateRetry.addEventListener("click", function () {
-      window.location.reload();
-    });
-
-    setupInstall();
-  }
-
-  function cacheEls() {
-    els.boot = $("boot");
-    els.gate = $("gate");
-    els.gateEyebrow = $("gate-eyebrow");
-    els.gateTitle = $("gate-title");
-    els.gateCopy = $("gate-copy");
-    els.gateSmall = $("gate-small");
-    els.gateRetry = $("gate-retry");
-    els.appShell = $("app-shell");
-    els.syncPill = $("sync-pill");
-    els.syncText = $("sync-text");
-
-    els.composer = $("composer");
-    els.formWrap = $("form-wrap");
-    els.handoffForm = $("handoff-form");
-    els.reelUrl = $("reel-url");
-    els.urlField = els.reelUrl.closest(".url-field");
-    els.pasteBtn = $("paste-btn");
-    els.urlError = $("url-error");
-    els.note = $("note");
-    els.handoffSubmit = $("handoff-submit");
-    els.handoffSubmitText = $("handoff-submit-text");
-
-    els.receipt = $("receipt");
-    els.receiptSeal = $("receipt-seal");
-    els.receiptEyebrow = $("receipt-eyebrow");
-    els.receiptTitle = $("receipt-title");
-    els.receiptCopy = $("receipt-copy");
-    els.receiptLink = $("receipt-link");
-    els.receiptLinkText = $("receipt-link-text");
-    els.receiptCopyBtn = $("receipt-copy-btn");
-    els.sendAnotherBtn = $("send-another-btn");
-
-    els.installCard = $("install-card");
-    els.installBtn = $("install-btn");
-
-    els.queueCount = $("queue-count");
-    els.refreshBtn = $("refresh-btn");
-    els.refreshIcon = els.refreshBtn.querySelector(".btn-small__icon");
-    els.queueError = $("queue-error");
-    els.queueErrorText = $("queue-error-text");
-    els.queuePending = $("queue-pending");
-    els.queuePendingText = $("queue-pending-text");
-    els.queueEmpty = $("queue-empty");
-    els.reelList = $("reel-list");
-
-    els.toast = $("toast");
-    els.reelTemplate = $("reel-template");
-  }
-
-  async function init() {
-    cacheEls();
-    bindUi();
-
-    if (!window.ringler) {
-      showGate("error");
-      return;
+    if (typeof R.pending === 'function') {
+      Promise.resolve(R.pending()).then(function (p) {
+        var n = typeof p === 'number' ? p : (p && typeof p.pending === 'number' ? p.pending : 0);
+        setPending(n);
+      }).catch(function () {});
     }
-    if (!window.ringler.crew) {
-      showGate("crew");
-      return;
-    }
-
-    bindRinglerEvents();
-    await refreshReels({ silent: true });
-    await handleShareArrival();
-    showApp();
+    refreshPhotos();
   }
 
-  init().catch(function (err) {
-    if (window.console && console.error) console.error("Agent Eyes failed to start:", err);
-    showGate("error");
+  /* ======================================================================
+     7. Install prompt
+     ====================================================================== */
+  var deferredPrompt = null;
+  var installCard = $('#install-card');
+  var installBtn = $('#install-btn');
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    installCard.hidden = false;
   });
+  installBtn.addEventListener('click', function () {
+    if (!deferredPrompt) { installCard.hidden = true; return; }
+    deferredPrompt.prompt();
+    Promise.resolve(deferredPrompt.userChoice).catch(function () {}).then(function () {
+      deferredPrompt = null;
+      installCard.hidden = true;
+    });
+  });
+  window.addEventListener('appinstalled', function () { installCard.hidden = true; });
+
+  /* ======================================================================
+     Boot
+     ====================================================================== */
+  renderProfile();
+  renderPantry();
+  initPhotos();
 })();

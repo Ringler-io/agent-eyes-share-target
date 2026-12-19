@@ -1,14 +1,14 @@
 {
-  "name": "Agent Eyes",
-  "short_name": "Agent Eyes",
-  "description": "Drop an Instagram Reel in a box your coding agent checks. It watches, reads the caption, comments only when there is a trigger word, and brings back the freebie.",
+  "name": "Eat Up",
+  "short_name": "Eat Up",
+  "description": "A big-button food helper for athletes: a 2-hour next-meal timer, what to eat now from home or nearby, your likes and restrictions, and a pantry list.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F4ECDF",
-  "theme_color": "#2A4335",
+  "background_color": "#FFF3E4",
+  "theme_color": "#E8552A",
   "lang": "en",
   "dir": "ltr",
   "icons": [
@@ -24,14 +24,5 @@
       "type": "image/svg+xml",
       "purpose": "maskable"
     }
-  ],
-  "share_target": {
-    "action": "./index.html",
-    "method": "GET",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url"
-    }
-  }
+  ]
 }
