@@ -1,0 +1,20 @@
+{
+  "collections": {
+    "reels": {
+      "read": "crew",
+      "write": "crew",
+      "fields": {
+        "reel_url": "text",
+        "goal": "text",
+        "note": "text",
+        "status": "text",
+        "trigger_word": "text",
+        "commented": "text",
+        "freebie_kind": "text",
+        "freebie_url": "text",
+        "report": "text",
+        "decision": "text"
+      }
+    }
+  }
+}

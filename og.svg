@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="Agent Eyes — Send a Reel. Your agent takes it from here.">
+  <defs>
+    <radialGradient id="glow" cx="80%" cy="42%" r="55%">
+      <stop offset="0" stop-color="#E9B75E" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#E9B75E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moss" cx="36%" cy="30%" r="82%">
+      <stop offset="0" stop-color="#3C5B49"/>
+      <stop offset="1" stop-color="#22392D"/>
+    </radialGradient>
+    <radialGradient id="terra" cx="28%" cy="22%" r="90%">
+      <stop offset="0" stop-color="#E0744D"/>
+      <stop offset="1" stop-color="#B3401D"/>
+    </radialGradient>
+    <linearGradient id="eye" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset="1" stop-color="#F8EBD9"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.5" fill="#241D18" fill-opacity="0.1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="#F4ECDF"/>
+  <rect width="700" height="630" fill="url(#dots)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+
+  <g transform="translate(80 66)">
+    <rect width="68" height="68" rx="19" fill="url(#terra)"/>
+    <path d="M12 34C21 19 47 19 56 34C47 49 21 49 12 34Z" fill="#FFF8EC"/>
+    <circle cx="34" cy="34" r="11.5" fill="#2A4335"/>
+    <circle cx="34" cy="34" r="4.2" fill="#E9B75E"/>
+    <path d="M49 12L51 18L57 20L51 22L49 28L47 22L41 20L47 18Z" fill="#FFF8EC"/>
+    <text x="88" y="33" font-family="'Avenir Next', 'Segoe UI', Arial, sans-serif" font-size="29" font-weight="700" letter-spacing="-0.5" fill="#241D18">Agent</text>
+    <text x="171" y="34" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="31" font-style="italic" fill="#A33A1B">Eyes</text>
+    <text x="89" y="57" font-family="'Avenir Next', 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="3.2" fill="#6B5C50">REEL HANDOFFS</text>
+  </g>
+
+  <text x="80" y="252" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="76" letter-spacing="-2.6" fill="#241D18">Send a Reel.</text>
+  <text x="80" y="337" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="76" letter-spacing="-2.6" fill="#241D18">Your agent takes</text>
+  <text x="80" y="422" font-family="Georgia, 'Iowan Old Style', 'Times New Roman', serif" font-size="76" letter-spacing="-2.6" fill="#241D18">it <tspan font-style="italic" fill="#A33A1B">from here.</tspan></text>
+
+  <text x="84" y="484" font-family="'Avenir Next', 'Segoe UI', Arial, sans-serif" font-size="24" fill="#5E5146">Watches the Reel, reads the caption, and comments the</text>
+  <text x="84" y="518" font-family="'Avenir Next', 'Segoe UI', Arial, sans-serif" font-size="24" fill="#5E5146">trigger word only when there is one. Freebie included.</text>
+
+  <g font-family="'Avenir Next', 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1.4">
+    <rect x="84" y="556" width="150" height="40" rx="20" fill="#FFF9F0" stroke="#241D18" stroke-opacity="0.14"/>
+    <text x="107" y="582" fill="#5E5146">PDF OR MCP</text>
+    <rect x="246" y="556" width="290" height="40" rx="20" fill="#FFF9F0" stroke="#241D18" stroke-opacity="0.14"/>
+    <text x="269" y="582" fill="#5E5146">NO TRIGGER? NO COMMENT</text>
+  </g>
+
+  <circle cx="952" cy="315" r="212" fill="none" stroke="#241D18" stroke-opacity="0.13" stroke-width="2" stroke-dasharray="3 12" stroke-linecap="round"/>
+  <circle cx="952" cy="315" r="176" fill="url(#moss)"/>
+  <circle cx="952" cy="315" r="152" fill="none" stroke="#FFF8EC" stroke-opacity="0.12" stroke-width="2"/>
+
+  <path d="M828 315C884 231 1020 231 1076 315C1020 399 884 399 828 315Z" fill="url(#eye)"/>
+  <circle cx="952" cy="315" r="63" fill="url(#moss)"/>
+  <circle cx="952" cy="315" r="40" fill="#E9B75E"/>
+  <circle cx="952" cy="315" r="22" fill="#1D1713"/>
+  <path d="M978 286L983 301L998 306L983 311L978 326L973 311L958 306L973 301Z" fill="#FFFDF8"/>
+
+  <g transform="translate(1100 126)">
+    <circle r="34" fill="#C24A25"/>
+    <path d="M-11 0L-2 -10L11 4" fill="none" stroke="#FFF8EC" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(786 488)">
+    <circle r="30" fill="#FFF9F0" stroke="#241D18" stroke-opacity="0.12"/>
+    <path d="M-12 0C-7 -9 7 -9 12 0C7 9 -7 9 -12 0Z" fill="none" stroke="#2A4335" stroke-width="3"/>
+    <circle cx="0" cy="0" r="4" fill="#C24A25"/>
+  </g>
+</svg>
