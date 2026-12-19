@@ -617,15 +617,15 @@
     } else if (queued) {
       eyebrow = "Saved for later";
       title = "Saved for your agent.";
-      copy = "No signal right now, so this Reel is waiting safely on your phone. It\u2019ll sync to your agent as soon as you\u2019re back online.";
+      copy = "No signal right now, so this Reel is waiting safely on your phone. It\u2019ll sync to your drop box as soon as you\u2019re back online, ready for your agent to pick up.";
     } else {
       eyebrow = "Handoff received";
-      title = "It\u2019s in your agent\u2019s queue.";
+      title = "It\u2019s in your agent\u2019s drop box.";
       const goal = normalizeGoal(rec.goal);
       if (goal === "decide") {
-        copy = "Your agent has the link and will help you decide what to do with it. It\u2019ll watch the Reel, read the caption, and only comment if there\u2019s a trigger word.";
+        copy = "It waits in the drop box until your agent checks it \u2014 nothing is sent automatically. When it picks this up, it\u2019ll watch the Reel, read the caption, and only comment if there\u2019s a trigger word.";
       } else {
-        copy = "Your agent has the link with the goal \u201c" + goalLabel(goal) + ".\u201d It\u2019ll watch the Reel, read the caption, and only comment if there\u2019s a trigger word.";
+        copy = "It waits in the drop box until your agent checks it \u2014 nothing is sent automatically. It\u2019ll pick this up with the goal \u201c" + goalLabel(goal) + ",\u201d watch the Reel, read the caption, and only comment if there\u2019s a trigger word.";
       }
     }
 
@@ -832,7 +832,7 @@
     if (isPending) return "";
     switch (statusKey) {
       case "queued":
-        return "Waiting for your agent to open this Reel.";
+        return "Waiting in the drop box for your agent to open this Reel.";
       case "watching":
         return "Your agent is watching this Reel and reading the caption.";
       case "commented":
@@ -846,7 +846,7 @@
       case "blocked":
         return "Your agent needs a hand with this one. Copy the brief and take a look.";
       default:
-        return hasReport ? "" : "Waiting for your agent to open this Reel.";
+        return hasReport ? "" : "Waiting in the drop box for your agent to open this Reel.";
     }
   }
 

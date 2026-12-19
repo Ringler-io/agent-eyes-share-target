@@ -1,7 +1,7 @@
 {
   "name": "Agent Eyes",
   "short_name": "Agent Eyes",
-  "description": "Share an Instagram Reel with your coding agent. It watches, reads the caption, comments only when there is a trigger word, and brings back the freebie.",
+  "description": "Drop an Instagram Reel in a box your coding agent checks. It watches, reads the caption, comments only when there is a trigger word, and brings back the freebie.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Agent Eyes — Share a Reel with your agent</title>
-  <meta name="description" content="Share an Instagram Reel with your coding agent. It watches the Reel, reads the caption, comments only when there is a trigger word, and brings back the freebie.">
+  <meta name="description" content="Drop an Instagram Reel in a box your coding agent checks. It watches the Reel, reads the caption, comments only when there is a trigger word, and brings back the freebie.">
   <meta name="theme-color" content="#F4ECDF">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="images/icon.png" type="image/svg+xml">
@@ -12,13 +12,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Agent Eyes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta property="og:title" content="Agent Eyes">
-  <meta property="og:description" content="Send a Reel. Your agent watches it, reads the caption, and only comments when there is a trigger word.">
+  <meta property="og:title" content="Agent Eyes — drop a Reel for your agent">
+  <meta property="og:description" content="Drop a Reel in your agent’s box. It watches it, reads the caption, and only comments when there is a trigger word.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="images/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Agent Eyes">
-  <meta name="twitter:description" content="Send a Reel. Your agent takes it from here.">
+  <meta name="twitter:description" content="Drop a Reel. Your agent takes it from here.">
   <meta name="twitter:image" content="images/og.png">
   <link rel="stylesheet" href="styles.css">
   <script src="/_ringler/sdk.js" defer></script>
@@ -95,7 +95,7 @@
           <div class="hero__copy">
             <p class="eyebrow">Your Reels, handed off</p>
             <h1 id="hero-title">Send a Reel. <em>Your agent</em> takes it from here.</h1>
-            <p class="hero__lead">Agent Eyes passes the Reel to your coding agent. It watches the video, reads the caption, gets the freebie, and brings it back for you to judge.</p>
+            <p class="hero__lead">Agent Eyes is a drop box for your coding agent. Drop a Reel in; the next time your agent checks the box, it watches the video, reads the caption, gets the freebie, and brings it back for you to judge.</p>
             <p class="rule-note">
               <span class="rule-note__icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M3 12c2.5-4.3 15.5-4.3 18 0-2.5 4.3-15.5 4.3-18 0Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>
@@ -151,7 +151,7 @@
 
                   <p class="composer__foot">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                    <span>Private to your crew. Your agent only comments when the caption asks.</span>
+                    <span>Private to your crew. It waits in the box your agent checks, and your agent only comments when the caption asks.</span>
                   </p>
                 </form>
               </div>
@@ -165,7 +165,7 @@
                   </span>
                   <div>
                     <p class="eyebrow" id="receipt-eyebrow">Handoff received</p>
-                    <h2 class="receipt__title" id="receipt-title" tabindex="-1">It’s in your agent’s queue.</h2>
+                    <h2 class="receipt__title" id="receipt-title" tabindex="-1">It’s in your agent’s drop box.</h2>
                   </div>
                 </div>
                 <p class="receipt__copy" id="receipt-copy"></p>
@@ -185,6 +185,10 @@
                   </button>
                   <button class="btn-ghost" id="send-another-btn" type="button">Send another Reel</button>
                 </div>
+                <p class="receipt__hint">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.5 8l7.5 5.5L19.5 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>Nothing is sent to your agent automatically. It picks this up next time it checks the drop box. In a hurry? Copy the brief and paste it to your agent to get it moving right now.</span>
+                </p>
               </div>
             </div>
 
@@ -254,7 +258,7 @@
               <path d="M157 82l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8Z" fill="#E9B75E"/>
             </svg>
             <h3>Nothing in the queue yet.</h3>
-            <p>Share a Reel from Instagram, or paste the link above. It’ll land here with its progress.</p>
+            <p>Share a Reel from Instagram, or paste the link above. It’ll wait here in the drop box until your agent picks it up.</p>
           </div>
 
           <ul class="reel-list" id="reel-list" aria-live="polite"></ul>
@@ -272,6 +276,10 @@
             </svg>
             <p class="eyebrow eyebrow--light">The handoff</p>
             <h2 id="handoff-title">What your agent does with it</h2>
+            <p class="handoff-panel__mode">
+              <span class="mode-chip">Drop box</span>
+              <span>Agent Eyes doesn’t try to wake your agent. Each Reel waits in the queue until your agent checks it — nothing to set up, nothing to maintain. When you want it moving right now, tap <strong>Copy brief</strong> on a Reel and paste it to your agent.</span>
+            </p>
             <ol class="steps">
               <li class="step">
                 <span class="step__num">01</span>
